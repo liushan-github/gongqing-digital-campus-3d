@@ -1,3 +1,4 @@
+import {flushSync} from 'react-dom'
 import {useEffect,useRef,useState} from 'react'
 import {MapPinned,UsersRound,Zap,Plus,Minus,RotateCw,LocateFixed,X,Pause,Play,Tags,ChevronRight,ScanLine,Footprints,Eye,Plane,UserRound,ArrowUp,ArrowLeft,ArrowRight,ArrowDown,ArrowUpFromLine,ArrowDownToLine,CornerUpLeft} from 'lucide-react'
 import {fmt,sites,type Site,type Layer,type Mode,total,power} from './data'
@@ -20,14 +21,16 @@ export function Scene({active,layer,focus,setLayer}:Props){
   const [paused,setPaused]=useState(matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [failed,setFailed]=useState(false),[warp,setWarp]=useState('')
   const [student,setStudent]=useState<Student>('male')
+  const [shown,setShown]=useState<Student>()
+  const onShown=(id:Student)=>flushSync(()=>setShown(id))
   const roaming=mode!=='orbit'
-  const state=useRef<View>({mode,labels,holo,paused,layer,active,focus,student})
-  state.current={mode,labels,holo,paused,layer,active,focus,student}
+  const state=useRef<View>({mode,labels,holo,paused,layer,active,focus,student,onShown})
+  state.current={mode,labels,holo,paused,layer,active,focus,student,onShown}
   useEffect(()=>{
     if(params.has('fallback')){setFailed(true);return}
     let disposed=false
     try{
-      const impl=createWorld(host.current!,()=>state.current,photo,()=>{if(!disposed)setFailed(true)})
+      const impl=createWorld(host.current!,()=>state.current,()=>{if(!disposed)setFailed(true)})
       actions.current=impl
       return ()=>{disposed=true;impl.destroy();actions.current=null}
     }catch(e){console.error(e);setFailed(true)}
@@ -59,6 +62,7 @@ export function Scene({active,layer,focus,setLayer}:Props){
   const dirKeys=[['KeyW',ArrowUp,'前进'],['KeyA',ArrowLeft,'左移'],['KeyS',ArrowDown,'后退'],['KeyD',ArrowRight,'右移'],['KeyE',ArrowUpFromLine,'上升'],['KeyQ',ArrowDownToLine,'下降']] as const
   return <section className={'stage '+(paused?'held ':'')+(roaming?'roaming ':'')+(holo?'hologram':'')} data-tab={layer} aria-label="三维校园">
     <div className="world" ref={host} hidden={failed}/>
+    {!failed&&<div className="scene-loading" role="status">正在载入三维校园</div>}
     {failed&&<><img className="poster" src={photo} alt="方案一校园鸟瞰"/><div className="offline"><h2>校园场所一览</h2><p>三维视图暂不可用，可选择场所查看数据</p>
       {sites.map(s=><button key={s.id} onClick={()=>focus(s)}>{s.name}<ChevronRight size={17}/></button>)}<button onClick={()=>location.assign(location.pathname+location.hash)}>重试加载</button>
     </div></>}
@@ -98,12 +102,12 @@ export function Scene({active,layer,focus,setLayer}:Props){
         {toggler}
       </nav>
       {mode==='third'&&<div className="characters" role="group" aria-label="漫游角色">
-        {(['male','female'] as const).map(id=><button key={id} data-student={id} aria-pressed={id===student} title="切换角色 (C)" onClick={()=>setStudent(id)}>
+        {(['male','female'] as const).map(id=><button key={id} data-student={id} aria-pressed={id===shown} title="切换角色 (C)" onClick={()=>{actions.current?.retry(id);setStudent(id)}}>
           <i/>{id==='male'?'男生':'女生'}
         </button>)}
         <button title="查看角色正面或返回跟随 (P)" onClick={()=>actions.current?.portrait()}><Eye size={20}/><span className="face">看正面</span><span className="follow">跟随</span></button>
-        <span role="status" className="avatar-loading">正在载入人物</span>
-        <span role="alert" className="avatar-error">角色载入失败，请切换角色</span>
+        <span role="status" className="avatar-loading">正在载入{student==='male'?'男生':'女生'}模型</span>
+        <span role="alert" className="avatar-error">模型载入失败，点角色重试</span>
       </div>}
       <div className="mini">
         <div className="minimap">

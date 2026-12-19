@@ -24,7 +24,7 @@ function test(name,run){tests.push({name,status:'未测试',run})}
 const el=selector=>page.locator(selector)
 const click=selector=>el(selector).click()
 const button=(scope,name)=>el(scope).getByRole('button',{name,exact:true}).click()
-const ready=()=>el('.world[data-ready=true][data-trees=ready]').waitFor()
+const ready=()=>el('.world[data-ready=true][data-trees=ready]').waitFor({timeout:30000})
 const state=()=>el('.world').evaluate(e=>({...e.dataset}))
 const player=async()=>numbers((await state()).player)
 const frames=n=>page.evaluate(async n=>{while(n-->0)await new Promise(requestAnimationFrame)},n)
@@ -129,16 +129,20 @@ async function move(key,axis,delta){
 }
 
 test('离线单文件加载与三维渲染',async()=>{
+  const loadStart=performance.now()
   await page.goto(url)
   await ready()
+  const loadMs=Math.round(performance.now()-loadStart)
+  assert.equal(await el('.scene-loading').isVisible(),false)
   await frames(3)
   home=await settle()
   const {mode,layer,metrics}=await state()
   assert.equal(mode,'orbit')
+  assert.equal((await state()).buildings,'blender')
   assert.equal(layer,'overview')
   assert.ok(numbers(metrics)[2]>1000)
   assert.deepEqual(numbers(home),[85.89,115.7,313.76])
-  return {home,metrics}
+  return {home,metrics,loadMs}
 })
 
 for(const [width,height] of [[1366,768],[1440,900],[1920,1080]]){

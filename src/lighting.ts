@@ -1,0 +1,114 @@
+import * as T from 'three'
+import {paint} from './surfaces'
+import type {Effects} from './materials'
+import type {buildCampus} from './campus'
+
+type Site=ReturnType<typeof buildCampus>
+// Red stores static contact occlusion. Green stores the summed footprint of
+// warm light sources. The two terms act on the physical surface in linear RGB.
+export function irradiance(site:Site){
+  const t=paint(2048,2048,c=>{
+    c.fillStyle='#000';c.fillRect(0,0,2048,2048)
+    c.translate(1024,1024);c.scale(4,4)
+    c.globalCompositeOperation='lighter'
+    function pool(x:number,z:number,w:number,d:number,amount:number,lamp=false){
+      c.save();c.translate(x,z);c.scale(w,d)
+      const g=c.createRadialGradient(0,0,0,0,0,1)
+      for(const [k,a] of [[0,1],[.21,.82],[.51,.37],[.83,.06],[1,0]]){
+        g.addColorStop(k,'rgba('+(lamp?'0,255':'255,0')+',0,'+a*amount+')')
+      }
+      c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
+    }
+    for(const {x,z,w,d,h} of site.solids){
+      if(w<.6||h<1.39)continue
+      for(const s of [1,2,4,7,13,20]){
+        const pad=s*(h>8?.35:.088)
+        c.fillStyle='rgba(255,0,0,'+(h>8?.099:.126)+')'
+        c.beginPath()
+        c.roundRect(x-w/2-pad,z-d/2-pad,w+pad*2,d+pad*2,pad);c.fill()
+      }
+    }
+    for(const [x,z,h] of site.avenueTrees){
+      pool(x,z,h*.62,h*.57,.40)
+      pool(x,z,1.4,1.4,.48)
+    }
+    for(const [x,z,h] of site.lamps){
+      pool(x,z,h*1.36,h*1.36,.79,true)
+      pool(x,z,.78,.78,.64)
+    }
+    for(const [x,z] of [[0,18],[13,-92],[101,132],[101,76],[105,18]]){
+      pool(x,z,10,7,.89,true)
+    }
+  })
+  t.colorSpace=T.NoColorSpace
+  return t
+}
+
+// Planar reflection of the actual buildings, trees and evening sky.
+// The virtual eye is below the lake and looks back through its surface.
+export function reservoir(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,fx:Effects){
+  const target=new T.WebGLRenderTarget(768,432,{depthBuffer:true})
+  const vp=fx.u.mirrorVP.value,mirror=new T.PerspectiveCamera()
+  const frustum=new T.Frustum(),view=new T.Matrix4(),old=new T.Matrix4().multiplyScalar(0)
+  const lake=new T.Box3(new T.Vector3(-255,0,-20.5),new T.Vector3(-61,.02,152.5))
+  const dir=new T.Vector3()
+  const hide=scene.children.filter(o=>o.name.startsWith('floor:')||o.name.startsWith('lamp:'))
+  fx.u.mirrorMap.value=target.texture
+  function refresh(camera:T.PerspectiveCamera){
+    if(fx.u.hologram.value>.96)return
+    view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    if(old.equals(view)||!frustum.setFromProjectionMatrix(view).intersectsBox(lake))return
+    old.copy(view)
+    mirror.position.copy(camera.position);mirror.position.y=.03-mirror.position.y
+    camera.getWorldDirection(dir);dir.y*=-1
+    mirror.up.set(0,-1,0)
+    mirror.lookAt(dir.add(mirror.position));mirror.updateMatrixWorld()
+    mirror.projectionMatrix.copy(camera.projectionMatrix)
+    mirror.projectionMatrix.elements[8]*=-1
+    mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert()
+    vp.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
+    sky.position.copy(mirror.position)
+    const visible=hide.filter(o=>o.visible)
+    for(const o of visible)o.visible=false
+    const saved=renderer.getRenderTarget()
+    try{
+      renderer.setRenderTarget(target)
+      renderer.render(scene,mirror)
+    }finally{
+      renderer.setRenderTarget(saved)
+      sky.position.copy(camera.position)
+      for(const o of visible)o.visible=true
+    }
+  }
+  return {refresh,dispose:()=>target.dispose(),invalidate:()=>old.multiplyScalar(0)}
+}
+
+// A short-range second shadow map follows the active skinned mesh. This
+// keeps fingers and shoes defined without re-rendering the campus shadow map.
+export function walkerShadow(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.DirectionalLight,fx:Effects){
+  const pass=new T.OrthographicCamera(-2.6,2.6,2.6,-2.6,.08,14)
+  const target=new T.WebGLRenderTarget(192,192,{depthBuffer:false})
+  const caster=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,depthTest:false,toneMapped:false})
+  const dir=sun.position.clone().normalize(),saved=new T.Color()
+  const u=fx.u
+  u.silhouette.value=target.texture
+  pass.layers.set(6)
+  function update(active:boolean,player:T.Vector3){
+    u.avatar.value=Number(active)
+    if(!active)return
+    pass.position.copy(player).addScaledVector(dir,7)
+    pass.lookAt(player);pass.updateMatrixWorld()
+    u.shadowVP.value.multiplyMatrices(pass.projectionMatrix,pass.matrixWorldInverse)
+    const bg=scene.background,old=renderer.getRenderTarget(),prev=scene.overrideMaterial
+    renderer.getClearColor(saved)
+    try{
+      scene.background=null;scene.overrideMaterial=caster
+      renderer.setClearColor(0x000000);renderer.setRenderTarget(target)
+      renderer.render(scene,pass)
+    }finally{
+      scene.overrideMaterial=prev;scene.background=bg
+      renderer.setRenderTarget(old);renderer.setClearColor(saved)
+    }
+  }
+  return {update,dispose:()=>{caster.dispose();target.dispose()}}
+}

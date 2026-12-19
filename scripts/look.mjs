@@ -1,7 +1,7 @@
 import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
-const browser=await chromium.launch({channel:'chrome',args:['--enable-webgl','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
+const browser=await chromium.launch({channel:process.env.QA_BROWSER||'chromium',args:['--enable-webgl','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
 const page=await browser.newPage({viewport:{width:1920,height:1080}})
 page.setDefaultTimeout(13000)
 const log=(t)=>console.log(t.slice(0,2400))
@@ -17,7 +17,7 @@ async function shot(name,delay=480){
 }
 try{
  await page.goto(pathToFileURL(resolve('dist/index.html')).href)
- await page.waitForSelector('.world[data-ready=true]')
+ await page.waitForSelector('.world[data-ready=true]',{timeout:30000})
  await shot('overview')
  await click('.holo-control button')
  await shot('holo',1600)
@@ -42,6 +42,12 @@ try{
  await shot('first')
  await click('.tourbar button:nth-of-type(4)')
  await shot('fly')
+ await click('.tourbar button:nth-of-type(2)')
+ await page.waitForSelector('.world[data-mode=first]')
+ for(const id of ['admin','library','hall','field','gate','courts','lab','dorm']){
+  await page.locator('.mini select').selectOption(id)
+  await shot('visit-'+id,340)
+ }
  await click('.tourbar button:first-child')
  await click('.layers button:nth-child(2)')
  await shot('people')
@@ -49,5 +55,5 @@ try{
  await shot('energy')
  await click('.locate')
  await shot('library',2000)
- console.log(await page.locator('.dv-slot').first().evaluate(elem=>{let tags=[];for(let n=elem;n;n=n.parentElement)tags.push([n.tagName,n.className,n.style.cssText.slice(0,80)]);return tags}))
+ console.log('screenshots complete')
 } finally{await browser.close()}

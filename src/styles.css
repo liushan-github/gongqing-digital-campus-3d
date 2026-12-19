@@ -187,3 +187,7 @@ body:has(.stage.roaming) [data-block-id]:has(.dv-slot:not([data-slot=title])){vi
 .characters .follow,.world[data-portrait=true]~.tour .characters .face{display:none}
 .world[data-portrait=true]~.tour .characters .follow{display:inline}
 .characters svg{color:var(--jade)}
+.scene-loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#b8deda;font-size:19px;letter-spacing:.09em;pointer-events:none}
+.scene-loading:before{content:"";display:block;margin:0 auto 17px;width:31px;height:31px;border-radius:50%;border:3px solid #285467;border-top-color:#80ffcd;animation:load-world 1s infinite linear}
+@keyframes load-world{to{transform:rotate(360deg)}}
+.world[data-ready=true]+.scene-loading{display:none}

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {sites, type Layer} from './data'
 
-// Source intrinsics are 1536×1024. The master image occupies (312,177,1296,864).
+// Centre the live 3D view in the opening between the dashboard panels.
 export const eye=new T.Vector3(85.89,115.70,313.76)
 export const aim=new T.Vector3(10.19,0,67.70)
 export const survey=()=>{
@@ -9,21 +9,30 @@ export const survey=()=>{
   c.position.copy(eye);c.lookAt(aim);c.updateMatrixWorld()
   return c
 }
-const source=survey()
-export const baseMatrix=new T.Matrix4().multiplyMatrices(source.projectionMatrix,source.matrixWorldInverse)
-export function unproject(x:number,y:number,h:number){
-  const dir=new T.Vector3((x-312)/648-1,1-(y-177)/432,0).unproject(source).sub(eye)
-  return dir.multiplyScalar((h-eye.y)/dir.y).add(eye)
-}
-
 const declarations=`
 varying vec3 vCampus;
 varying vec3 vLocal;
-varying vec4 vSource;
-uniform float clockSec, hologram, layerID, blendRef, age, surface;
+uniform float clockSec, hologram, layerID, age, surface;
 uniform vec3 hit;
 uniform vec4 region[8];
-uniform sampler2D aerial;
+uniform sampler2D lightAtlas;
+uniform sampler2D silhouette;
+uniform mat4 shadowVP;
+uniform float avatar;
+#ifdef LAKE
+uniform mat4 mirrorVP;
+uniform sampler2D mirrorMap;
+float hash21(vec2 uv){
+  vec3 h=fract(vec3(uv.xyx)*.1031);
+  h+=dot(h,h.yzx+33.33);
+  return fract((h.x+h.y)*h.z);
+}
+float breeze(vec2 p){
+  vec2 f=fract(p),c=floor(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash21(c),hash21(c+vec2(1.,0.)),f.x),
+    mix(hash21(c+vec2(0.,1.)),hash21(c+1.),f.x),f.y)-.5;
+}
+#endif
 float band(float x,float w){return 1.0-smoothstep(0.0,w,abs(x));}
 float grid(float n){
   float width=max(fwidth(n),.0001);
@@ -32,20 +41,7 @@ float grid(float n){
 `
 const composite=`
   vec3 p=vCampus;
-  vec2 refUV=vSource.xy/vSource.w*.5+.5;
-  vec2 safe=min(refUV,1.-refUV);
   vec3 base=gl_FragColor.rgb;
-  if(surface==1.0){
-    float drift=sin(p.x*.4+p.z*.23+clockSec*.45)*1.3+sin(p.z*.68-p.x*.75-clockSec*.38);
-    float wave=sin(p.x*1.9+clockSec*1.3+p.z*5.3+drift)*.34+sin(p.z*3.7-clockSec*1.15+p.x*.39+drift)*.33+sin(p.z*9.+p.x*1.3+clockSec+drift)*.18;
-    refUV+=vec2(.0006,.0011)*wave;
-    base=mix(vec3(.055,.235,.283),vec3(.32,.56,.64),.35+.33*wave+.28*pow(1.-abs(normalize(cameraPosition-p).y),4.));
-    base+=vec3(.41,.64,.79)*smoothstep(.69,.91,wave)*.3;
-  }
-  if(blendRef>0.001 && vSource.w>0. && min(safe.x,safe.y)>0.){
-    vec3 albedo=texture2D(aerial,refUV).rgb;
-    base=mix(base,albedo,blendRef*smoothstep(0.,.040,min(safe.x,safe.y)));
-  }
   if(hologram>.001){
     float rim=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.3);
     vec3 a=abs(vLocal);
@@ -71,7 +67,7 @@ const composite=`
       mass=max(mass,(1.-smoothstep(.3,1.32,d))*(.25+.75*s.w));
     }
     vec3 heat=layerID<1.5?mix(vec3(.05,.78,1.),vec3(.16,1.,.56),mass):mix(vec3(1.,.81,.22),vec3(1.,.28,.065),mass);
-    base=mix(base,heat,mass*.56);
+    base=mix(base,heat,mass*.37);
   }
   if(age<1.65){
     float d=length(p-hit);
@@ -82,29 +78,120 @@ const composite=`
     vec3 pulse=layerID>1.5?vec3(1.,.69,.21):vec3(.07,1.,.86);
     base+=fade*(pulse*(glow+.87*crest)+vec3(.63)*crest+band(d,5.)*exp(-5.*age)*pulse);
   }
-  if(surface==4.)gl_FragColor.a*=1.-blendRef;\n  gl_FragColor.rgb=base;
+  gl_FragColor.rgb=base;
 `
-export function makeFX(texture:T.Texture){
-  // Projected RGB is sampled in display space, after physical lighting and fog.
-  texture.colorSpace=T.NoColorSpace
-  const u={clockSec:{value:0},age:{value:9},hit:{value:new T.Vector3()},blendRef:{value:1},
-    hologram:{value:0},layerID:{value:0},aerial:{value:texture},surveyVP:{value:baseMatrix},
+const lighting=`
+  vec3 wp=vCampus;
+  vec2 lightUV=wp.xz*vec2(1.,-1.)/512.+.5;
+  vec2 groundLight=texture2D(lightAtlas,lightUV).rg;
+  groundLight*=1.-smoothstep(246.,255.,max(abs(wp.x),abs(wp.z)));
+  float closeGround=1.-smoothstep(.14,3.7,wp.y);
+  outgoingLight*=1.-.73*groundLight.r*closeGround;
+  outgoingLight+=vec3(1.,.527,.18)*groundLight.g*(.11+diffuseColor.rgb*1.99)*closeGround;
+  if(avatar>.5&&wp.y<.27){
+    vec3 s=(shadowVP*vec4(wp,1.)).xyz*.5+.5;
+    if(s.z>.49&&s.z<.82&&max(abs(s.x-.5),abs(s.y-.5))<.495){
+      vec2 tap=vec2(.0028,.0028);
+      float coverShadow=texture2D(silhouette,s.xy+tap).r+texture2D(silhouette,s.xy-tap).r+
+                 texture2D(silhouette,s.xy+vec2(tap.x,-tap.y)).r+texture2D(silhouette,s.xy+vec2(-tap.x,tap.y)).r;
+      outgoingLight*=1.-coverShadow*vec3(.096,.087,.068);
+    }
+  }
+  if(surface==3.){
+    float grain=fract(52.982*fract(dot(floor(wp.xz*67.),vec2(.06711056,.00583715))));
+    float detail=1.-smoothstep(.013,.09,length(fwidth(wp.xz)));
+    outgoingLight*=mix(.86,.64+.46*grain,detail);
+  }
+  #ifdef GLASS_PANE
+    float warm=smoothstep(.13,.44,diffuseColor.r-diffuseColor.b);
+    outgoingLight+=diffuseColor.rgb*warm*1.63;
+    outgoingLight*=.87+.13*smoothstep(0.,.24,1.-vMapUv.y);
+  #endif
+  #ifdef LAWN
+    float variation=sin(wp.x*.51+sin(wp.z*.67))*sin(wp.z*.32+wp.x*.27);
+    outgoingLight*=vec3(.27,.59,.28)*(.74+.18*variation+.16*sin(wp.z*.79+wp.x*.55)+.08*sin(wp.z*.11+wp.x*.32));
+  #endif
+  #ifdef PAVING
+    outgoingLight*=1.55;
+  #endif
+  #ifdef ROAD
+    float edge=min(abs(abs(wp.x)-8.),abs(abs(wp.x-57.)-4.5));
+    float strip=cos((wp.x+sin(wp.z*.6)*.032)*4.59);
+    float tyre=1.-.10*pow(max(0.,cos(wp.x*4.59+sin(wp.z*.57)*.04)),4.);
+    outgoingLight*=vec3(.89,.91,.97)*(1.-.24*exp(-edge*2.)+.061*strip)*tyre;
+  #endif
+  #ifdef CANOPY
+    outgoingLight=diffuseColor.rgb*vec3(.79,.86,.80);
+  #endif
+  #ifdef FOLIAGE
+    vec3 bounce=diffuseColor.rgb*vec3(.35,.45,.32);
+    outgoingLight=outgoingLight*1.15+bounce*(.55+.52*smoothstep(1.,11.,wp.y));
+  #endif
+  #ifdef HEDGE
+    outgoingLight*=vec3(.52,.46,.54)*(.91+.15*sin(wp.x*2.32+wp.z*.92));
+    outgoingLight+=diffuseColor.rgb*vec3(.08,.10,.06)*smoothstep(.04,.9,wp.y);
+  #endif
+  #ifdef WALL
+    outgoingLight*=vec3(2.2,2.31,2.41);
+  #endif
+  #ifdef LAKE
+    {
+    vec3 V=normalize(cameraPosition-wp);
+    vec2 p=wp.xz*vec2(1.7,4.3),shift=vec2(clockSec*.38,clockSec*.81);
+    float ripple=breeze(p*.43+shift)+.65*breeze(p*.84-shift)+.37*breeze(p*1.96+shift);
+    float sweep=breeze(p.yx*.49+shift.yx)*.71+breeze(p*.12-shift*.54)*.52;
+    vec4 coord=mirrorVP*vec4(wp,1.);
+    vec2 uv=coord.xy/coord.w*.5+.5+vec2(.006*sweep,.023*ripple);
+    vec3 reflected=texture2D(mirrorMap,clamp(uv,.002,.998)).rgb;
+    float fresnel=pow(1.-max(V.y,0.),3.);
+    float rim=min(min(-61.-wp.x,wp.x+255.),min(wp.z+20.5,152.5-wp.z));
+    vec3 depth=mix(vec3(.044,.083,.068),vec3(.007,.038,.060),smoothstep(0.,5.,rim));
+    outgoingLight=mix(depth,reflected*vec3(.21,.37,.49),.23+fresnel*.59+.074*ripple);
+    outgoingLight+=vec3(.08,.13,.19)*smoothstep(.44,.83,ripple);
+    outgoingLight*=.58+.42*smoothstep(0.,1.6,rim);
+    }
+  #endif
+`
+
+export function makeFX(){
+  const u={clockSec:{value:0},age:{value:9},hit:{value:new T.Vector3()},home:{value:1},
+    avatar:{value:0},silhouette:{value:null as T.Texture|null},shadowVP:{value:new T.Matrix4()},
+    hologram:{value:0},layerID:{value:0},lightAtlas:{value:null as T.Texture|null},
+    mirrorMap:{value:null as T.Texture|null},mirrorVP:{value:new T.Matrix4()},
     region:{value:sites.map(s=>new T.Vector4(s.x,s.z,s.radius,0))}}
-  function prepare(m:T.MeshLambertMaterial,surface=0){
+  function prepare<M extends T.MeshLambertMaterial|T.MeshStandardMaterial>(m:M,surface=0,name=''):M{
+    const page=name||m.map?.name.replace('-diffuse','')||''
+    const type=page.startsWith('glass')?'GLASS_PANE':page==='stone'?'WALL':surface===1?'LAKE':
+      ['paving','lawn','road','canopy','foliage','hedge'].includes(page)?page.toUpperCase():'COMMON'
+    const scale=page==='paving'?1.8:page==='road'?2.1:page==='lawn'?2.24:0
     m.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,u,{surface:{value:surface}})
-      shader.vertexShader='varying vec3 vCampus,vLocal;varying vec4 vSource;uniform mat4 surveyVP;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      shader.vertexShader='varying vec3 vCampus,vLocal;\n'+shader.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         vec4 pos=vec4(transformed,1.);
         #ifdef USE_INSTANCING
           pos=instanceMatrix*pos;
         #endif
         vLocal=position; vCampus=(modelMatrix*pos).xyz;
-        vSource=surveyVP*vec4(vCampus,1.);
+        ${scale?`
+          #ifdef USE_MAP
+            vMapUv=vCampus.xz*vec2(1.,-1.)/${scale.toFixed(3)};
+          #endif
+          #ifdef USE_NORMALMAP
+            vNormalMapUv=vMapUv;
+          #endif
+        `:type==='WALL'?`
+          #ifdef USE_MAP
+            vec3 axis=abs(normalize(mat3(modelMatrix)*objectNormal));
+            vMapUv=(axis.y>.75?vCampus.xz:vec2(axis.x>.75?vCampus.z:vCampus.x,vCampus.y))*.44;
+          #endif
+        `:''}
       `)
-      shader.fragmentShader=declarations+shader.fragmentShader.replace('#include <fog_fragment>','#include <fog_fragment>\n'+composite)
+      shader.fragmentShader='#define '+type+'\n'+declarations+shader.fragmentShader
+        .replace('#include <opaque_fragment>',lighting+'\n#include <opaque_fragment>')
+        .replace('#include <fog_fragment>','#include <fog_fragment>\n'+composite)
     }
-    m.customProgramCacheKey=()=>'campus-v1'
+    m.customProgramCacheKey=()=>'campus-v3-'+type
     return m
   }
   function setLayer(layer:Layer){

@@ -5,7 +5,7 @@ export const sites = [
  {id:'library',name:'图书馆',label:'图书馆',x:14,z:-111,alt:22,radius:37,people:1052,energy:2126,use:'学习阅览',note:'阅览座位 1,280 席 · 开放至 22:00'},
  {id:'lab',name:'实验楼',label:'实验楼',x:105,z:6,alt:21,radius:37,people:864,energy:3568,use:'实验实训',note:'实验室 32 间 · 开放机房 8 间'},
  {id:'field',name:'田径场',label:'田径场',x:-101,z:-130,alt:0.3,radius:57,people:326,energy:268,use:'体育运动',note:'环形跑道 · 足球场 · 西侧看台'},
- {id:'dorm',name:'学生公寓',label:'学生公寓',x:-51,z:-184,alt:23,radius:29,people:2604,energy:4786,use:'学生生活',note:'学生住宿与公共活动空间'},
+ {id:'dorm',name:'学生公寓',label:'学生公寓',x:-6,z:-184,alt:23,radius:29,people:2604,energy:4786,use:'学生生活',note:'学生住宿与公共活动空间'},
  {id:'gate',name:'北门广场',label:'北门广场',x:0,z:207,alt:4.5,radius:18,people:133,energy:128,use:'校园入口',note:'校训石 · 立德、善事、思源、奋进'},
  {id:'admin',name:'行政大楼',label:'行政大楼',x:0,z:-4,alt:24,radius:43,people:218,energy:1093,use:'行政办公',note:'综合办公 · 师生事务服务'},
  {id:'courts',name:'篮球场',label:'篮球场',x:-34,z:120,alt:0.2,radius:40,people:183,energy:176,use:'体育运动',note:'室外球场 · 夜间照明'},

@@ -7,6 +7,8 @@ import js from 'three/examples/jsm/libs/basis/basis_transcoder.js?raw'
 import male from '../model/tripo/male/student.glb?url'
 import female from '../model/tripo/female/student.glb?url'
 export async function loadGLB(renderer:T.WebGLRenderer,url:string){
+  // The embedded GLBs contain ordinary textures except for the three tree species.
+  if(url===male||url===female)return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
   const manager=new T.LoadingManager()
   const wrapper=URL.createObjectURL(new Blob([js],{type:'text/javascript'}))
   manager.setURLModifier(u=>u.endsWith('basis_transcoder.js')?wrapper:u.endsWith('basis_transcoder.wasm')?wasm:u)
@@ -80,9 +82,16 @@ export async function loadWalker(renderer:T.WebGLRenderer,student:Student){
     mixer.update(dt)
     return motion
   }
+  const phase=()=>({name:current.getClip().name as keyof typeof clips,position:current.time/current.getClip().duration})
+  function sync(previous?:ReturnType<typeof phase>){
+    mixer.stopAllAction()
+    current=clips[previous?.name??'idle'].reset().setEffectiveWeight(1).play()
+    current.time=current.getClip().duration*(previous?.position??0)
+    mixer.update(0)
+  }
   function dispose(){
     mixer.stopAllAction();mixer.uncacheRoot(scene)
     for(const skin of skins)skin.skeleton.dispose()
   }
-  return {body,step,dispose,tris,bones}
+  return {body,step,sync,phase,dispose,tris,bones}
 }

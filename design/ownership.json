@@ -37,7 +37,7 @@
     {
       "key": "environment",
       "label": "实景材质",
-      "hint": "全景天空与远景树木"
+      "hint": "全景天空、远景树木、地表与墙面实拍材质"
     }
   ],
   "resources": {
@@ -53,29 +53,53 @@
       "width": 2048,
       "height": 1024
     },
-    "willow": {
+    "road-diffuse": {
       "folder": "environment",
-      "file": "gongqing-campus-willow.png",
-      "width": 1200,
-      "height": 1200
+      "file": "gongqing-campus-road-diffuse.jpg",
+      "width": 1024,
+      "height": 1024
     },
-    "oak": {
+    "road-normal": {
       "folder": "environment",
-      "file": "gongqing-campus-oak.png",
-      "width": 1200,
-      "height": 1200
+      "file": "gongqing-campus-road-normal.jpg",
+      "width": 1024,
+      "height": 1024
     },
-    "linden": {
+    "paving-diffuse": {
       "folder": "environment",
-      "file": "gongqing-campus-linden.png",
-      "width": 1200,
-      "height": 1200
+      "file": "gongqing-campus-paving-diffuse.jpg",
+      "width": 1024,
+      "height": 1024
     },
-    "poplar": {
+    "paving-normal": {
       "folder": "environment",
-      "file": "gongqing-campus-poplar.png",
-      "width": 1200,
-      "height": 1200
+      "file": "gongqing-campus-paving-normal.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "lawn-diffuse": {
+      "folder": "environment",
+      "file": "gongqing-campus-lawn-diffuse.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "lawn-normal": {
+      "folder": "environment",
+      "file": "gongqing-campus-lawn-normal.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "wall-diffuse": {
+      "folder": "environment",
+      "file": "gongqing-campus-wall-diffuse.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "forest": {
+      "folder": "environment",
+      "file": "gongqing-campus-forest.png",
+      "width": 1024,
+      "height": 512
     }
   }
 }

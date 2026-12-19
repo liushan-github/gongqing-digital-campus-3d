@@ -1,0 +1,15 @@
+{
+  "timeZone": "Asia/Shanghai",
+  "testedAt": "2026-12-20 03:06:36",
+  "sha256": "2a179e42c6570b17c49a5a7f2af607099fa5c9943923bb6047c6fb0ae5600052",
+  "status": "通过",
+  "errors": [],
+  "frames": 86,
+  "third": 83,
+  "missing": 0,
+  "duplicates": 0,
+  "mismatch": 0,
+  "leaks": 0,
+  "swaps": 17,
+  "examples": []
+}

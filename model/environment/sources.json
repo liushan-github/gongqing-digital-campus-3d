@@ -16,7 +16,7 @@
       "projection": "equirectangular sRGB"
     },
     {
-      "path": "public/images/environment/gongqing-campus-willow.png",
+      "path": "legacy/gongqing-campus-willow.png",
       "sha256": "4a40714647a688a8b535879e934be9ec91e2b6a885aaf09eb43e0d889a69933a",
       "bytes": 584593,
       "provider": "Mint",
@@ -27,7 +27,7 @@
       "format": "1200 × 1200 RGBA"
     },
     {
-      "path": "public/images/environment/gongqing-campus-oak.png",
+      "path": "legacy/gongqing-campus-oak.png",
       "sha256": "e6ff770dea511ef1d4bbc81e5601df3d4d849dd388a2b1cd0171dea33f5ab408",
       "bytes": 698932,
       "provider": "Mint",
@@ -38,7 +38,7 @@
       "format": "1200 × 1200 RGBA"
     },
     {
-      "path": "public/images/environment/gongqing-campus-linden.png",
+      "path": "legacy/gongqing-campus-linden.png",
       "sha256": "290819851aa4c1a58d16bbf141158cf8f71bb410db53d8e6fde461716b199177",
       "bytes": 528884,
       "provider": "Mint",
@@ -49,7 +49,7 @@
       "format": "1200 × 1200 RGBA"
     },
     {
-      "path": "public/images/environment/gongqing-campus-poplar.png",
+      "path": "legacy/gongqing-campus-poplar.png",
       "sha256": "b973c63d2a3eb0dffb1a072259c742747a4db1bbe455dfdd922ea256c12cdead",
       "bytes": 442638,
       "provider": "Mint",
@@ -80,6 +80,177 @@
         "KHR_mesh_quantization",
         "KHR_texture_basisu"
       ]
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-road-diffuse.jpg",
+      "sha256": "ddf9224e9cfa3eb2998d9097e4cd34bd3630c85e0e6798e5a0a000415a684083",
+      "bytes": 697630,
+      "provider": "Poly Haven",
+      "author": "Dimitrios Savva",
+      "page": "https://polyhaven.com/a/clean_asphalt",
+      "license": "CC0-1.0",
+      "licensePage": "https://polyhaven.com/license",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clean_asphalt/clean_asphalt_diff_1k.jpg",
+      "originalMd5": "7edccb95cbf72e63889baade8455f9e5",
+      "format": "1024 × 1024 JPEG",
+      "map": "sRGB diffuse",
+      "tileWidthMetres": 2.1
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-road-normal.jpg",
+      "sha256": "99cdf6b6f0b8a319d206e1d561bf2a5d9933d8d33e1d685f8e25388101d21310",
+      "bytes": 776360,
+      "provider": "Poly Haven",
+      "author": "Dimitrios Savva",
+      "page": "https://polyhaven.com/a/clean_asphalt",
+      "license": "CC0-1.0",
+      "licensePage": "https://polyhaven.com/license",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clean_asphalt/clean_asphalt_nor_gl_1k.jpg",
+      "originalMd5": "24dadd366637a722b59c19a672cbbcf6",
+      "format": "1024 × 1024 JPEG",
+      "map": "OpenGL tangent-space normal",
+      "tileWidthMetres": 2.1
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-paving-diffuse.jpg",
+      "sha256": "3865ed2510bad61c7c62fe9f854d5af57f1bc37e4b6d8931f03b12d033f9e17c",
+      "bytes": 557814,
+      "provider": "Poly Haven",
+      "author": "Rob Tuytel",
+      "page": "https://polyhaven.com/a/large_floor_tiles_02",
+      "license": "CC0-1.0",
+      "licensePage": "https://polyhaven.com/license",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/large_floor_tiles_02/large_floor_tiles_02_diff_1k.jpg",
+      "originalMd5": "929f604bfe0f38041afdcf4676a9f777",
+      "format": "1024 × 1024 JPEG",
+      "map": "sRGB diffuse",
+      "tileWidthMetres": 3
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-paving-normal.jpg",
+      "sha256": "80eed7cdd3eedaf0e348f0388eb47bed183b025165433ba0eef2bf2bd2546e47",
+      "bytes": 228980,
+      "provider": "Poly Haven",
+      "author": "Rob Tuytel",
+      "page": "https://polyhaven.com/a/large_floor_tiles_02",
+      "license": "CC0-1.0",
+      "licensePage": "https://polyhaven.com/license",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/large_floor_tiles_02/large_floor_tiles_02_nor_gl_1k.jpg",
+      "originalMd5": "3e7cb144a9928dcc8edc336614814d45",
+      "format": "1024 × 1024 JPEG",
+      "map": "OpenGL tangent-space normal",
+      "tileWidthMetres": 3
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-lawn-diffuse.jpg",
+      "sha256": "cfa40bc9d9417d1852db8753a8d5917f110c40101179f63543c382e39bc05e4a",
+      "bytes": 1195394,
+      "provider": "Poly Haven",
+      "author": "Charlotte Baglioni",
+      "page": "https://polyhaven.com/a/leafy_grass",
+      "license": "CC0-1.0",
+      "licensePage": "https://polyhaven.com/license",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+      "originalMd5": "0dbc071e91d6905edfcfbe8eb785a1ab",
+      "format": "1024 × 1024 JPEG",
+      "map": "sRGB diffuse",
+      "tileWidthMetres": 2
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-lawn-normal.jpg",
+      "sha256": "832328216adc0a7e1f70a31d5ee48c9ab7f2152d83816122736cf42ac4b2ebd6",
+      "bytes": 1466049,
+      "provider": "Poly Haven",
+      "author": "Charlotte Baglioni",
+      "page": "https://polyhaven.com/a/leafy_grass",
+      "license": "CC0-1.0",
+      "licensePage": "https://polyhaven.com/license",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_nor_gl_1k.jpg",
+      "originalMd5": "8279e096e204ea326d57a318869f99df",
+      "format": "1024 × 1024 JPEG",
+      "map": "OpenGL tangent-space normal",
+      "tileWidthMetres": 2
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-wall-diffuse.jpg",
+      "sha256": "440310f05af089f2c93353167573403cbc3f805948203237b5d26431eeb9e19c",
+      "bytes": 686726,
+      "provider": "Poly Haven",
+      "author": "Amal Kumar",
+      "page": "https://polyhaven.com/a/painted_plaster_wall",
+      "license": "CC0-1.0",
+      "licensePage": "https://polyhaven.com/license",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+      "originalMd5": "15ba8c1f63a5ab412b1eabe31728540a",
+      "format": "1024 × 1024 JPEG",
+      "map": "sRGB diffuse",
+      "tileWidthMetres": 2
+    },
+    {
+      "path": "ginkgo-tree-lod2.glb",
+      "sha256": "fb6e114612190062add7cb7c4fb8fd3ae6826acfc1693a7d5e520e412944a024",
+      "bytes": 253508,
+      "provider": "tevy",
+      "page": "https://tevy.dev/models/ginkgo-tree",
+      "license": "CC0-1.0",
+      "licensePage": "https://tevy.dev/models/ginkgo-tree",
+      "download": "https://tevy.dev/models/ginkgo-tree/v1/lod2.glb",
+      "catalog": "https://tevy.dev/models.json",
+      "triangles": 3114,
+      "dimensions": {
+        "x": 7.261,
+        "y": 13.614,
+        "z": 7.461
+      },
+      "extensionsRequired": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ]
+    },
+    {
+      "path": "sugar-maple-lod2.glb",
+      "sha256": "9fb13ffb72b026e824dc747a6d49bf6a842450404b06a78fd9df05c4e965128b",
+      "bytes": 712964,
+      "provider": "tevy",
+      "page": "https://tevy.dev/models/sugar-maple",
+      "license": "CC0-1.0",
+      "licensePage": "https://tevy.dev/models/sugar-maple",
+      "download": "https://tevy.dev/models/sugar-maple/v1/lod2.glb",
+      "catalog": "https://tevy.dev/models.json",
+      "triangles": 6380,
+      "dimensions": {
+        "x": 15.939,
+        "y": 17.571,
+        "z": 17.254
+      },
+      "extensionsRequired": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ]
+    },
+    {
+      "path": "evening-field.hdr",
+      "sha256": "47f8d9d0fcfd632a7e372bd4053a99680f5717b42cb831cd4fdaa8331f313e18",
+      "bytes": 1598539,
+      "provider": "Poly Haven",
+      "license": "CC0-1.0",
+      "licensePage": "https://polyhaven.com/license",
+      "page": "https://polyhaven.com/a/evening_field",
+      "download": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/evening_field_1k.hdr",
+      "originalMd5": "cb1fb3074ca60eb91ba216a7a4d82749"
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-forest.png",
+      "provider": "Blender Cycles",
+      "derivation": "scripts/blender/forest.py",
+      "inputs": [
+        "plane-tree-lod2.glb",
+        "sugar-maple-lod2.glb"
+      ],
+      "license": "CC0-1.0",
+      "sha256": "28dde505c1ccb9a5486a5ae89a6baa009ec0a42ae0de1a664b0772e5bdfdc5d3"
     }
   ]
 }

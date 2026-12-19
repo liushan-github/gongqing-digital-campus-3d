@@ -1,0 +1,251 @@
+import * as T from 'three'
+import {random,surface} from './surfaces'
+import type {Effects} from './materials'
+
+type Point=[x:number,z:number]
+type Station={x:number,z:number,nx:number,nz:number,t:number}
+type Section=[offset:number,height:number,tint?:number][]
+const {sin,cos,PI}=Math
+
+// Equal arc-length samples give the two garden loops continuous paving joints
+// and let a single height query serve the visible trail and the avatar.
+function sample(points:Point[],step=.4):Station[]{
+  const curve=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)))
+  const n=Math.ceil(curve.getLength()/step)
+  return Array.from({length:n+1},(_,i)=>{
+    const t=i/n,{x,z}=curve.getPointAt(t),v=curve.getTangentAt(t)
+    return {x,z,nx:v.z,nz:-v.x,t}
+  })
+}
+
+class Batch{
+  positions:number[]=[]
+  colors:number[]=[]
+  indices:number[]=[]
+  color=new T.Color()
+  vertex(x:number,y:number,z:number,color:number,gain=1){
+    const index=this.positions.length/3,c=this.color.setHex(color)
+    this.positions.push(x,y,z);this.colors.push(c.r*gain,c.g*gain,c.b*gain)
+    return index
+  }
+  sweep(path:Station[],color:number,profile:(s:Station)=>Section){
+    path.forEach((s,i)=>{
+      const row=profile(s)
+      row.forEach(([offset,y,gain],j)=>{
+        const a=this.vertex(s.x+s.nx*offset,y,s.z+s.nz*offset,color,gain)
+        if(i&&j){
+          const b=a-row.length
+          this.indices.push(b-1,a-1,a,b-1,a,b)
+        }
+      })
+    })
+  }
+  mesh(material:T.MeshLambertMaterial,name:string,shade:boolean){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
+    g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
+    if(material.map){
+      const uv=[]
+      for(let i=0;i<this.positions.length;i+=3)uv.push(this.positions[i]/3,this.positions[i+2]/3)
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    }
+    g.setIndex(this.indices);g.computeVertexNormals()
+    const mesh=new T.Mesh(g,material)
+    mesh.receiveShadow=true;mesh.castShadow=shade;mesh.name=name
+    return mesh
+  }
+}
+
+export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,size?:number)=>void,
+  lamp:(x:number,z:number,h?:number)=>void,solid:(x:number,z:number,w:number,d:number,h:number,id?:string)=>void){
+  const stone=new Batch(),leaves=new Batch(),r=random(901)
+  const paths:{points:Station[],w:number,h:number}[]=[]
+  function walk(line:Point[],width:number,h:number){
+    const points=sample(line),w=width/2
+    paths.push({points,w,h})
+    // Recess the granite edge below the tread so forks join without steps.
+    stone.sweep(points,0xe4d9c3,()=>[
+      [-w-.14,-.11,.32],[-w-.14,.029,.76],[-w,.029,.88],[-w,h,.95],
+      [w,h,.95],[w,.029,.88],[w+.14,.029,.76],[w+.14,-.11,.32]
+    ])
+  }
+  walk([[36,43.48],[36,45.5],[37,49],[36,54],[31,61],[31,66],[33,72],[31,78],[26,84],[19,90],[15.5,97],[16.6,104],[16.6,106.5]],3,.062)
+  walk([[31,66],[25,64],[18,66],[14,70],[11.5,70.4],[9.47,70.4]],2.07,.048)
+  walk([[31,78],[36,79],[43,84],[50.91,84]],2.1,.048)
+  walk([[35.5,115.42],[35.5,117.2],[39,121],[38,127],[34,137],[36,146],[41,151],[42,160],[41,168],[46,173.4],[46,175.55]],2.78,.062)
+  walk([[34,137],[40,140],[45,139],[48.9,137],[50.94,137]],1.96,.048)
+
+  // Stop at the square ends where each strip meets the public sidewalk.
+  function clearance(x:number,z:number){
+    let gap=Infinity,height=-.10
+    for(const {points,w,h} of paths){
+      const start=points[0],end=points[points.length-1]
+      if((x-start.x)*start.nz-(z-start.z)*start.nx>.001 ||
+         (x-end.x)*end.nz-(z-end.z)*end.nx<-.001)continue
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z
+        const u=T.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1)
+        const d=Math.sqrt((x-a.x-u*dx)**2+(z-a.z-u*dz)**2)-w
+        gap=Math.min(gap,d)
+        if(d<=.14)height=Math.max(height,d<=0?h:.029)
+      }
+    }
+    return {gap,height}
+  }
+  function ground(x:number,z:number){
+    return x<9||x>52||z<43||z>176?-.10:clearance(x,z).height
+  }
+
+  // Keep the planting detail independent of the path and collision seeds.
+  const sprig=random(4481)
+  const leafPalette=[0x688439,0x799a4b,0x5a7a3d,0x96a853,0x4f783f,0x87934c]
+  const pickGreen=()=>leafPalette[Math.floor(sprig()*leafPalette.length)]
+  function tuft(x:number,y:number,z:number,color:number,size:number){
+    const a=r()*2*PI,b=size*(.65+r()*.7),dx=sin(a)*b,dz=cos(a)*b
+    const n=leaves.vertex(x,y-.13,z,color,.77)
+    leaves.vertex(x+dx*.42+dz*.26,y+.044,z+dz*.42-dx*.26,color,1.22)
+    leaves.vertex(x+dx,y+b*.58,z+dz,pickGreen(),1.51)
+    leaves.vertex(x+dx*.42-dz*.26,y+.038,z+dz*.42+dx*.26,color,1.05)
+    leaves.indices.push(n,n+1,n+2,n,n+2,n+3)
+  }
+  // Each flower head contains a loose whorl of smaller, differently tilted
+  // blossoms. A light centre and a darker perimeter keep them legible at dusk.
+  function bloom(x:number,y:number,z:number,tone:number){
+    const radius=.101+r()*.091
+    const phase=2*PI*sprig(),count=3+Math.floor(2*sprig())
+    for(let k=0;k<count;k++){
+      const a=k*2.4+phase,d=radius*Math.sqrt(k/count)
+      const xx=x+sin(a)*d,yy=y+radius*.65-d*.52,zz=z+cos(a)*d
+      const scale=radius*(.34+sprig()*.29)
+      const n=leaves.vertex(xx,yy,zz,0xffde76)
+      for(let i=0;i<5;i++){
+        const u=i*PI*.4+a,dx=cos(u)*scale,dz=sin(u)*scale
+        const rise=scale*(.35+.38*sprig())
+        const m=leaves.vertex(xx+dx+dz*.52,yy+rise,zz+dz-dx*.52,tone,1.16)
+        leaves.vertex(xx+dx-dz*.52,yy+rise*.5,zz+dz+dx*.52,tone,1.41)
+        leaves.indices.push(n,m+1,m)
+      }
+    }
+  }
+  function crown(x:number,y:number,z:number,size:number,base:number){
+    const angle=2*PI*sprig(),tone=sprig()<.72?pickGreen():base
+    const peak=leaves.vertex(x+size*(sprig()-.5)*.62,y+size*(.81+.3*sprig()),z,tone,1.56)
+    const rim:number[]=[]
+    for(let j=0;j<5;j++){
+      const a=angle+2*PI*j/5,dx=sin(a)*size,dz=cos(a)*size
+      const scale=.75+.5*sprig()
+      rim.push(leaves.vertex(x+dx*scale,y+size*(.11+.65*sprig()),z+dz*scale,
+        sprig()<.32?pickGreen():tone,.91+sprig()*.63))
+      leaves.vertex(x+.79*dx+.28*dz,y-size*(.56+.41*sprig()),z+.79*dz-.28*dx,base,.79)
+      // A flared leaf catches the light beyond each crown's silhouette.
+      if(j===0){
+        const n=leaves.vertex(x+dx*.57,y,z+dz*.57,tone,.86)
+        leaves.vertex(x+dx+dz*.19,y+.59*size,z+dz-dx*.19,tone,1.32)
+        leaves.vertex(x+dx*1.42,y+size*(.48+.57*sprig()),z+dz*1.42,pickGreen(),1.6)
+        leaves.vertex(x+dx-dz*.18,y+.51*size,z+dz+dx*.18,tone,1.16)
+        leaves.indices.push(n,n+1,n+2,n,n+2,n+3)
+      }
+    }
+    for(let j=0;j<5;j++){
+      const a=rim[j],b=rim[(j+1)%5]
+      leaves.indices.push(peak,a,b,a,a+1,b,b,a+1,b+1)
+    }
+  }
+  // Meandering planted ribbons, tapered clear of path intersections. The
+  // outer canopy varies at three scales, from whole shrubs down to leaves.
+  function border(line:Point[],width:number,height:number,color:number,flowers=0){
+    const path=sample(line,.34),phase=2*PI*r()
+    let run=0
+    const profile=new Map<Station,Section>()
+    for(const p of path){
+      const {x,z,nx,nz,t}=p
+      const taper=Math.min(1,.2+Math.sin(t*PI)*5)
+      const available=clearance(x,z).gap-.31
+      const w=Math.max(.025,Math.min(available,width*.5*taper*(.96+.12*cos(phase+t*15))))
+      const h=height*taper*(.92+.09*sin(phase+t*11)+.07*cos(t*35)+.08*r())*Math.min(1,w/.26)
+      const row:Section=[[-w*.73,-.105,.78]]
+      for(let j=-3;j<=3;j++){
+        const a=j/3,edge=Math.sqrt(1-a*a*.91)
+        const top=h*(.2+.8*edge)+.053*r()-.04
+        const off=w*a*(.92+.15*r())
+        const mound=top*(.67+.11*sin(t*76+j*1.8)+.14*sprig())
+        row.push([off*.77,mound,(.89+.81*edge)*(.73+r()*.56)])
+        if(h<.075)continue
+        const along=(sprig()-.5)*.26,dx=off*.91
+        const xx=x+nx*dx+nz*along,zz=z+nz*dx-nx*along
+        const size=Math.min(w*.47,.49,h*.66)*(.77+.45*sprig())
+        if(j%2===0&&h>.13)crown(xx,mound,zz,size,color)
+        tuft(xx,mound,zz,pickGreen(),.17+.16*r())
+        if(flowers&&Math.abs(j)<3&&sin(phase+t*33)>.07&&r()<.31){
+          const y=mound+(j%2===0?size*.83:.073)
+          bloom(xx,y,zz,flowers)
+          bloom(xx+.09,y+.037,zz-.105,flowers)
+        }
+      }
+      row.push([w*.73,-.105,.78])
+      profile.set(p,row)
+      if(h>.39&&run++%4===0)solid(x,z,w*1.56,w*1.56,h+.07)
+    }
+    leaves.sweep(path,color,p=>profile.get(p)!)
+  }
+  // North parterre and sculpture court.
+  border([[30,46],[33,51],[30,56],[27,60],[27,62]],2.1,1.13,0x355634)
+  border([[33.1,45],[34.5,50],[33.7,53],[30,58]],1.15,.52,0x83914b,0xdf886a)
+  border([[40,47],[41,53],[37,60],[35,64],[37,72],[35,76]],2.45,1.02,0x425d31,0xa84b65)
+  border([[47,51],[45,56],[39,62],[39,67]],1.12,.56,0x777e3b)
+  border([[15,65],[20,62],[24,61],[25,56],[22,53]],1.62,.68,0x536633,0xf6ceb2)
+  border([[14,81],[19,77],[22,71],[26,67]],1.8,1.05,0x33543a)
+  border([[30,75],[26,80],[19,86],[14,91]],1.9,1.12,0x365732)
+  border([[28,75],[23,81],[17,84]],1.04,.47,0x7d803b,0xd96666)
+  border([[19,98],[23,92],[30,86],[33,82],[40,86],[48,87]],1.93,.84,0x485e2d,0xa6515e)
+  border([[24,95],[31,89],[37,88],[43,90],[45,96]],1.04,.54,0x798740,0xf2c492)
+  border([[48,66],[45,72],[40,76],[44,80],[49,81]],1.63,.76,0x475e33)
+  border([[31,104],[35,100],[41,99],[49,102]],1.96,.88,0x324a2c)
+  border([[20,101],[23,100.2],[26,101],[29,103]],.9,.39,0x8d8143,0xea795c)
+  // South shade garden bends around the car park.
+  border([[31,118],[35,124],[31,132],[29,135]],2.02,.91,0x40542a)
+  border([[28,122],[30,126],[29,131]],1.27,.46,0x799149,0xd87684)
+  border([[42,119],[44,126],[41,131],[38,135]],1.92,1.18,0x3b5934)
+  border([[49,121],[47,128],[43,134],[45,136]],1.36,.61,0x8b934a,0xeca084)
+  border([[30,141],[31,146],[35,151],[37,157],[35,165],[29,172]],2.08,1.09,0x355432)
+  border([[28,145],[30,150],[34,155],[33,162],[29,166]],1.27,.52,0x78883a,0xce6666)
+  border([[39,144],[44,149],[48,149],[50,145]],1.58,.74,0x4d693b)
+  border([[49,155],[46,160],[45,167],[49,172]],1.43,.88,0x47522a,0xd2837b)
+
+  // Short curved benches sit in stone bays flush with the footway.
+  function seat(x:number,z:number,side:number){
+    walk([[x+side*2.7,z],[x-side*.85,z]],2.54,.04)
+    const arc=sample([[x,z-1.12],[x-side*.18,z],[x,z+1.12]],.12)
+    for(let i=-2;i<=2;i++){
+      const a=i*.12
+      leaves.sweep(arc,i%2?0xad7248:0x95633e,()=>[[a-.05,.425,.68],[a-.05,.49],[a+.05,.49],[a+.05,.425,.68]])
+    }
+    for(const s of [-1,1]){
+      const foot=sample([[x-.33,z+s*.78],[x+.14,z+s*.78]])
+      leaves.sweep(foot,0x34444a,()=>[[-.081,.034],[-.081,.432],[.081,.432],[.081,.034]])
+    }
+    solid(x,z,.81,2.27,.49)
+  }
+  seat(29.9,71.7,1)
+  seat(30.9,137.9,1)
+  // A granite pedestal brings the three rings down to the lawn.
+  const base=sample([[18.91,103],[27.85,103]])
+  stone.sweep(base,0x887d70,()=>[[-.69,-.1,.6],[-.69,.45],[-.62,.52],[.62,.52],[.69,.45],[.69,-.1,.6]])
+  for(const x of [18.91,27.85])stone.sweep(sample([[x,102.31],[x,103.69]]),0x786f63,()=>[[0,-.10,.6],[0,.45]])
+  solid(23.38,103,8.94,1.38,4.6)
+
+  for(const [x,z,h] of [[18,48,6],[29,51,5],[46,47,5.5],[19,58,4.5],[42,64,6.2],[16,74,5],
+      [41,71,5],[47,94,7],[29,96,6],[31,99,4.3],[29,119,5.4],[47,117,6],
+      [41,135,4.6],[48,153,6],[29,158,5.8],[34,170,6],[47.8,164,4.3]]){
+    tree(x,z,h)
+  }
+  for(const [x,z] of [[39.3,49],[28,62],[35.3,70],[26,87.5],[13.3,96],[30,102],
+      [41.3,123],[31.5,142],[44.9,153],[38.5,167]]){
+    lamp(x,z,3.3)
+  }
+  const paving=fx.prepare(new T.MeshLambertMaterial({map:surface('paving',1),vertexColors:true,side:T.DoubleSide}))
+  const foliage=fx.prepare(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x19250e}),0,'hedge')
+  const targets=[stone.mesh(paving,'花园步道',false),leaves.mesh(foliage,'花境、灌木与座椅',true)]
+  world.add(...targets)
+  return {targets,ground}
+}
