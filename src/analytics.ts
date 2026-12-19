@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {sites,type Layer,type Mode,type Site} from './data'
 import type {Effects} from './materials'
+import {buildings,buildingFeeds,extensions,buildingNetwork,blockLevel,type Cable} from './buildingPower'
 
 // Evaluated after fog and output conversion, in the display colour space.
 // Density, cable spill and building demand share one campus-aligned lookup.
@@ -55,7 +56,7 @@ export const analysisComposite=`
 
 type Place=Site['id']
 type XY=[number,number]
-type Edge={path:XY[],serves:Place[],rise?:number}
+type Edge=Cable
 const index=(id:Place)=>sites.findIndex(site=>site.id===id)
 const peak=(field:'people'|'energy')=>Math.max(...sites.map(s=>s[field]))
 const powerMax=peak('energy'),peopleMax=peak('people')
@@ -68,19 +69,15 @@ const feeders:Edge[]=[
   {path:[[0,111],[0,37]],serves:['admin','lab',...north]},
   {path:[[0,111],[57,111]],serves:['hall']},
   {path:[[0,111],[-16,111],[-16,120],[-20,120]],serves:['courts']},
-  {path:[[0,37],[0,21],[6,21],[6,19.64]],serves:['admin'],rise:10.6},
   {path:[[0,37],[57,37]],serves:['lab',...north]},
-  {path:[[57,37],[105,37],[105,19],[114,19],[114,16.22]],serves:['lab'],rise:21.7},
-  {path:[[57,111],[57,141],[101,141],[101,133],[110,133],[110,130]],serves:['hall'],rise:21},
-  {path:[[57,111],[57,82],[101,82],[101,76.8]],serves:['hall'],rise:3.98},
   {path:[[57,37],[57,-44]],serves:north},
-  {path:[[57,-44],[13,-44]],serves:['library','field']},
-  {path:[[13,-44],[13,-89],[22,-89],[22,-94.7]],serves:['library'],rise:21.6},
-  {path:[[13,-44],[-37,-44],[-37,-110],[-52,-110]],serves:['field']},
-  {path:[[57,-44],[57,-148],[-6,-148],[-6,-172]],serves:['dorm'],rise:4.1},
+  {path:[[57,-44],[13,-44]],serves:['library','field','dorm']},
+  {path:[[13,-44],[-37,-44]],serves:['field','dorm']},
+  {path:[[-37,-44],[-37,-110],[-52,-110]],serves:['field']},
+  {path:[[57,-44],[57,-148]],serves:['dorm']},
   {path:[[0,181],[57,181],[57,167]],serves:['hall']},
   {path:[[0,181],[-34,181],[-34,167]],serves:['courts']},
-  {path:[[0,202],[15,202],[15,208.8]],serves:['gate'],rise:3.5}
+  ...extensions,...buildingFeeds
 ]
 
 // Elliptical kernels describe entrances, footprints and adjacent circulation.
@@ -116,23 +113,24 @@ function fieldTexture(){
       sum[i]+=density*density
     })
   }
-  for(const s of sites){
-    const level=Math.sqrt(s.energy/powerMax)
-    const footprints=s.id==='hall'?[[101,120],[101,64]]:[[s.x,s.z]]
-    for(const [x,z] of footprints){
-      area(x,z,67,58,(i,u,v)=>{
-        const d=Math.hypot(Math.max(0,Math.abs(u)-s.radius*.71),Math.max(0,Math.abs(v)-s.radius*.27))
-        bytes[4*i+2]=Math.max(bytes[4*i+2],Math.round(255*level*Math.exp(-d*d/133)))
-      })
-    }
+  const footprints=buildings.map(b=>({x:b.x,z:b.z,w:b.w,d:b.d,level:blockLevel(b)}))
+  for(const site of sites){
+    if(site.id==='field'||site.id==='courts')footprints.push({x:site.x,z:site.z,
+      w:site.radius,d:site.radius,level:Math.sqrt(site.energy/powerMax)})
+  }
+  for(const {x,z,w,d,level} of footprints){
+    area(x,z,w/2+30,d/2+30,(i,u,v)=>{
+      const dist=Math.hypot(Math.max(0,Math.abs(u)-w/2),Math.max(0,Math.abs(v)-d/2))
+      bytes[4*i+2]=Math.max(bytes[4*i+2],Math.round(255*level*Math.exp(-dist*dist/133)))
+    })
   }
   for(let i=0;i<sum.length;i++){
     const x=(i%size)*step,z=Math.floor(i/size)*step
     const noise=.50+.22*Math.cos(x*.14+Math.sin(z*.24))+.21*Math.sin(z*.18+x*.078)
     bytes[4*i]=Math.min(255,Math.round(250*Math.sqrt(sum[i])*(.91+.16*noise)))
   }
-  for(const {path,serves} of feeders){
-    const level=Math.sqrt(Math.max(...serves.map(demand))/powerMax)
+  for(const {path,serves,level:rating} of feeders){
+    const level=rating??Math.sqrt(Math.max(...serves.map(demand))/powerMax)
     for(let i=1;i<path.length;i++){
       const [x,z]=path[i-1],[xx,zz]=path[i],w=Math.abs(xx-x)*.5,h=Math.abs(zz-z)*.5
       area((x+xx)*.5,(z+zz)*.5,w+9,h+9,(n,u,v)=>{
@@ -149,8 +147,8 @@ function fieldTexture(){
 }
 
 // Rounded junctions retain the actual straight road alignments.
-function conduit({path,rise}:Edge){
-  const points=path.map(([x,z])=>new T.Vector3(x,.92,z))
+function conduit({path,rise,height=.92}:Edge){
+  const points=path.map(([x,z])=>new T.Vector3(x,height,z))
   if(rise)points.push(points[points.length-1].clone().setY(rise))
   const curve=new T.CurvePath<T.Vector3>()
   let from=points[0]
@@ -183,15 +181,19 @@ const channels=`
 const flowVertex=channels+`
   attribute vec4 channel;
   uniform float halo;
-  varying float along,facing,opacity;
+  varying float along,facing,opacity,localPipe;
   void main(){
+    localPipe=1.-step(.32,channel.w);
     along=channel.x;
     loadLevel=channel.y;
     emphasis=focusWeight(channel.z);
     vec3 direction=normalize(cameraPosition-position);
     facing=abs(dot(direction,normal));
     float altitude=smoothstep(4.,31.,cameraPosition.y);
-    float radius=(1.+halo*2.85)*mix(.28,1.,altitude)*mix(.85,1.12,emphasis);
+    float viewDist=distance(cameraPosition,position);
+    float visibility=mix(1.,clamp(viewDist/218.,.82,1.92),localPipe);
+    float radius=(1.+halo*mix(2.85,2.25,localPipe))*mix(.28,1.,altitude)
+      *mix(.85,1.12,emphasis)*visibility;
     vec3 p=position+normal*channel.w*(radius-1.);
     opacity=mix(.54,1.,altitude)*smoothstep(.8,6.,distance(position,cameraPosition));
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -199,18 +201,19 @@ const flowVertex=channels+`
 `
 const flowFragment=channels+`
   uniform float halo;
-  varying float along,facing,opacity;
+  varying float along,facing,opacity,localPipe;
   void main(){
-    float phase=fract((clockSec*(9.+loadLevel*15.)-along)/29.);
+    float phase=fract((clockSec*(9.+loadLevel*15.)-along)/mix(29.,18.,localPipe));
     float tail=exp(-phase*6.)*smoothstep(0.,.025,phase);
     float pulse=pow(max(0.,cos(phase*6.28318)),36.);
     float stripe=pow(max(0.,cos(along*2.08-clockSec*1.43)),32.);
     vec3 tint=cableTint(loadLevel);
+    tint=mix(tint,vec3(1.,.97,.65),localPipe*.13*step(1.1,emphasis));
     float wall=1.-pow(facing,.41);
     vec3 core=tint*(.71+.24*facing+.14*stripe)+vec3(.06,.09,.15)*wall;
     core+=vec3(.42,.43,.34)*pow(facing,12.);
     core=mix(core,vec3(1.,1.,.88),clamp(tail*1.14+pulse,0.,1.));
-    float alpha=opacity*emphasis;
+    float alpha=opacity*emphasis*mix(1.,.78+.22*step(1.1,emphasis),localPipe);
     if(halo>.5){
       core=tint*(.59+.73*tail+.8*pulse);
       alpha*=pow(facing,3.)*(.51-.14*hologram);
@@ -219,28 +222,33 @@ const flowFragment=channels+`
   }
 `
 
-type Junction={point:T.Vector3,level:number,mask:number}
+type Junction={point:T.Vector3,level:number,mask:number,scale:number}
 function gridGeometry(){
   const segments:T.BufferGeometry[]=[],nodes:Junction[]=[]
-  for(const edge of feeders){
+  const {cables,buildingCount,branchCount}=buildingNetwork()
+  for(const edge of [...feeders,...cables]){
     const {serves}=edge
     const mask=serves.reduce((m,id)=>m|(1<<index(id)),0)
-    const level=Math.sqrt(Math.max(...serves.map(demand))/powerMax)
-    const radius=.30+.27*level+(serves.length>1?.14:0)
+    const level=edge.level??Math.sqrt(Math.max(...serves.map(demand))/powerMax)
+    const radius=edge.kind==='floor'?.104+.063*level:edge.kind==='roof'?.16:edge.kind==='riser'?.19+.108*level:
+      .30+.27*level+(serves.length>1?.14:0)
     const {curve,end}=conduit(edge)
     const length=curve.getLength()
-    const straight=edge.path.length===2&&!edge.rise
-    const tube=new T.TubeGeometry(curve,straight?2:Math.ceil(length/.83),radius,10,false)
+    const straight=edge.path.length+(edge.rise?1:0)===2
+    const tube=new T.TubeGeometry(curve,straight?2:Math.ceil(length/(edge.kind?1.46:.98)),radius,edge.kind?7:10,false)
     const uv=tube.getAttribute('uv')
     const values=new Float32Array(uv.count*4)
-    for(let i=0;i<uv.count;i++)values.set([uv.getX(i)*length,level,mask,radius],i*4)
+    for(let i=0;i<uv.count;i++)values.set([uv.getX(i)*length+(edge.offset??0),level,mask,radius],i*4)
     tube.setAttribute('channel',new T.BufferAttribute(values,4))
     segments.push(tube)
+    // Floor tees are compact markers. Large pulse rings belong to trunk nodes.
     const [x,z]=edge.path[0]
-    for(const point of [new T.Vector3(x,.92,z),end]){
+    if(edge.kind==='roof')continue
+    const start=new T.Vector3(x,edge.height??.92,z)
+    for(const point of edge.kind==='floor'?[start]:[start,end]){
       const old=nodes.find(n=>n.point.distanceToSquared(point)<.01)
       if(old){old.mask|=mask;old.level=Math.max(old.level,level)}
-      else nodes.push({point,level,mask})
+      else nodes.push({point,level,mask,scale:edge.kind==='floor'?.27:edge.kind==='riser'?.57:1})
     }
   }
   const tubes=mergeGeometries(segments)
@@ -253,14 +261,14 @@ function gridGeometry(){
   marker.setAttribute('centerNode',new T.InstancedBufferAttribute(new Float32Array(
     nodes.flatMap(n=>n.point.toArray())),3))
   marker.setAttribute('signalData',new T.InstancedBufferAttribute(new Float32Array(
-    nodes.flatMap(n=>[n.level,n.mask])),2))
+    nodes.flatMap(n=>[n.level,n.mask,n.scale])),3))
   quad.dispose()
-  return {tubes,marker}
+  return {tubes,marker,buildingCount,branchCount}
 }
 
 const flaresVertex=channels+`
   attribute vec3 centerNode;
-  attribute vec2 signalData;
+  attribute vec3 signalData;
   varying vec2 localPoint;
   varying float opacity;
   void main(){
@@ -269,7 +277,7 @@ const flaresVertex=channels+`
     localPoint=position.xy;
     vec4 view=viewMatrix*vec4(centerNode,1.);
     float size=clamp(-view.z*.017,1.1,8.)*(.8+loadLevel*.47);
-    view.xy+=position.xy*size;
+    view.xy+=position.xy*size*signalData.z;
     opacity=smoothstep(1.,15.,-view.z);
     gl_Position=projectionMatrix*view;
   }
@@ -351,7 +359,7 @@ export function analytics(scene:T.Scene,fx:Effects){
   const {clockSec,hologram,analysisField,analysisFocus}=fx.u
   const texture=fieldTexture()
   analysisField.value=texture
-  const {tubes,marker}=gridGeometry()
+  const {tubes,marker,buildingCount,branchCount}=gridGeometry()
   function shader(vertexShader:string,fragmentShader:string,additive:boolean,halo=0){
     return new T.ShaderMaterial({
       uniforms:{clockSec,hologram,analysisFocus,halo:{value:halo}},
@@ -383,5 +391,5 @@ export function analytics(scene:T.Scene,fx:Effects){
     texture.dispose();tubes.dispose();marker.dispose();traffic.geometry.dispose()
     for(const item of [halo,cables,nodes,traffic])item.material.dispose()
   }
-  return {update,dispose}
+  return {update,dispose,buildingCount,branchCount}
 }

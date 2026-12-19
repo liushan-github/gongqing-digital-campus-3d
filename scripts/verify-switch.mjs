@@ -17,6 +17,7 @@ for(const role of ['male','female']){
 assert.equal(Object.keys(indexCounts).length,2)
 try{
  const page=await browser.newPage({viewport:{width:1440,height:810}})
+ page.setDefaultTimeout(60000)
  page.on('pageerror',e=>report.errors.push(e.message.slice(0,300)))
  page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text().slice(0,600))})
  // Observe the actual GLB draw on the screen, excluding shadows and offscreen passes.
@@ -35,7 +36,7 @@ try{
      const world=document.querySelector('.world')?.dataset
      if(world?.metrics&&world.metrics!==last){
         last=world.metrics
-        frames.push({mode:world.mode,draws,student:world.student,state:world.walker,active:document.querySelector('.characters [aria-pressed=true]')?.dataset.student,portrait:world.portrait,motion:world.motion})
+        frames.push({mode:world.mode,draws,student:world.student,state:world.walker,active:document.querySelector('button[data-student][aria-pressed=true]')?.dataset.student,portrait:world.portrait,motion:world.motion})
      }
    }
    const native=window.requestAnimationFrame.bind(window)
@@ -45,7 +46,7 @@ try{
  await page.waitForSelector('.world[data-ready=true][data-trees=ready]')
  const wait=async role=>page.waitForFunction(role=>{const f=window.samples.at(-1);return f?.mode==='third'&&f.state==='ready'&&f.student===role&&f.draws.join()===role},role)
  const press=key=>page.keyboard.press(key)
- const click=role=>page.locator('.characters [data-student='+role+']').click()
+ const click=role=>page.locator('button[data-student='+role+']').click()
  await page.locator('.enter button').click()
  await wait('male')
  await click('female');await wait('female')

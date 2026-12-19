@@ -21,7 +21,7 @@ export const wallUV=/* glsl */`
 export const finishRoughness=/* glsl */`
   #if defined(ROAD) || defined(PAVING)
     vec2 poolUv=vCampus.xz;
-    float poolMask=smoothstep(-.24,.26,breeze(poolUv*.53)+.46*breeze(poolUv*2.7));
+    float poolMask=pavingLevel(poolUv);
     roughnessFactor=mix(roughnessFactor,.18+.24*poolMask-.14*puddles,max(wetness,ice));
     diffuseColor.rgb*=1.-wetness*(.48-.11*poolMask);
   #endif
@@ -87,9 +87,9 @@ export const finishLight=/* glsl */`
     diffuseColor.a*=lampStrength*.86;
   #endif
   #if defined(PAVING) || defined(ROAD)
-    if(max(wetness,ice)>.001){
+    if(max(wetness,ice)>.001&&!(abs(wp.x+58.)<2.47&&abs(wp.z-82.)<55.)){
       #ifndef STANDARD
-        float poolMask=smoothstep(-.24,.26,breeze(wp.xz*.53)+.46*breeze(wp.xz*2.7));
+        float poolMask=pavingLevel(wp.xz);
       #endif
       vec3 viewRay=normalize(cameraPosition-wp);
       vec4 mirrored=mirrorVP*vec4(wp,1.);
@@ -98,7 +98,7 @@ export const finishLight=/* glsl */`
       float grain=breeze(pixel)+.49*breeze(pixel*2.61);
       vec2 distortion=vec2(grain,breeze(pixel*.55))*(.005+.021*poolMask);
       // Macro grade, micro-relief and a shallow crown across the main avenue.
-      float lowSpot=poolMask*.56+.20+breeze(wp.xz*.25)*.34+grain*.052;
+      float lowSpot=poolMask*.56+.20+relief(wp.xz*.25)*.34;
       #ifdef ROAD
         if(abs(wp.x)<8.&&wp.z>36.)lowSpot+=.096-.27*pow(abs(wp.x)/8.,3.);
       #endif
@@ -113,13 +113,24 @@ export const finishLight=/* glsl */`
         drops=(1.-smoothstep(.004,.036,abs(d-t*.3)))*(1.-t)*(.16+.84*standing)*rain;
         distortion.y+=drops*.015;
       }
+      vec4 footWave=vec4(0.);
+      if(clockSec-lastImpact<1.65&&puddles>.001&&standing>.001&&length(cameraPosition-wp)<25.){
+        footWave=surfaceWaves(wp.xz,grain)*standing*smoothstep(.01,.22,puddles)*(1.-smoothstep(.24,.70,ice));
+        vec3 bend=mat3(viewMatrix)*vec3(footWave.x,0.,footWave.y);
+        uv+=bend.xy*.061;
+      }
       vec3 reflection=texture2D(mirrorMap,clamp(uv+distortion*(1.-.78*standing),.003,.997)).rgb;
       float edge=pow(1.-clamp(viewRay.y,.0,1.),3.);
       float strength=(.035+.12*edge)*wetness+(.23+.47*edge)*standing;
       float perimeter=1.-smoothstep(.0,.018,abs(edgeLevel-lowSpot));
       outgoingLight=mix(outgoingLight,reflection*vec3(.76,.87,.95),strength);
+      outgoingLight*=1.+.37*footWave.z;
+      outgoingLight+=vec3(.25,.39,.54)*footWave.w*(.27+.73*daylight);
       outgoingLight+=perimeter*puddles*vec3(.026,.036,.046)*(.2+daylight);
-      outgoingLight+=vec3(.24,.36,.46)*ice*standing*(.35+.57*grain)*(.13+daylight);
+      if(ice>.01){
+        float veins=texture2D(iceMap,wp.xz*.16+grain*.003).r;
+        outgoingLight+=vec3(.24,.36,.46)*ice*standing*(.35+.57*grain+.66*veins)*(.13+daylight);
+      }
       outgoingLight+=drops*wetness*vec3(.065,.08,.094)*(.15+.85*daylight);
     }
   #endif
@@ -137,6 +148,10 @@ export const finishLight=/* glsl */`
         float tyreMask=1.-smoothstep(.07,.17,abs(mod(driftX+1.35,2.7)-1.35));
         snowAmount*=clamp(.68+.49*drift-.47*tyreMask,.06,.98);
       #endif
+      #if defined(ROAD) || defined(PAVING)
+        // A glazed pool remains visible through a thin layer of wind-blown snow.
+        snowAmount*=1.-.36*ice*(1.-smoothstep(.19,.69,pavingLevel(wp.xz)));
+      #endif
       #ifdef CANOPY
         snowAmount=smoothstep(-.26,.38,vLocal.y)*(.39+.24*drift);
       #endif
@@ -146,7 +161,8 @@ export const finishLight=/* glsl */`
       if(wp.y<.17){
         // Partial shelter close to trunks and walls. Coat the edges last.
         snowAmount*=1.-groundLight.r*.47;
-        #if defined(ROAD) || defined(LAWN) || defined(PAVING)
+        if(abs(wp.x+58.)<2.47&&abs(wp.z-82.)<55.)snowAmount=0.;
+        #if defined(ROAD) || defined(LAWN) || defined(PAVING) || defined(COMMON)
           vec2 imprint=(wp.xz-trackCentre)*vec2(.0625,-.0625)+.5;
           if(max(abs(imprint.x-.5),abs(imprint.y-.5))<.498)
             snowAmount*=1.-.79*texture2D(soleMap,imprint).a;

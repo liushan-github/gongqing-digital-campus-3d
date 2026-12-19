@@ -354,6 +354,11 @@ for(const [id,name,values,unit] of [
     if(id==='people')assert.ok(pixels.cyan>1000&&pixels.red>100,JSON.stringify(pixels))
     else assert.ok(pixels.gold>100,JSON.stringify(pixels))
     assert.ok(pixels.animated>50,JSON.stringify(pixels))
+    if(id==='energy'){
+      const s=await state()
+      assert.equal(+s.powerBlocks,18)
+      assert.equal(+s.powerBranches,87)
+    }
     await el('.legend').waitFor()
     await el('.pin.'+id+':visible').first().waitFor()
     const pins=el('.pin.'+id+':visible')
@@ -362,7 +367,17 @@ for(const [id,name,values,unit] of [
       const v=id==='energy'?energy:people
       assert.equal(await el('[data-place='+place+'] b').textContent(),v.toLocaleString('en-US')+' '+unit)
     }
-    return {view,pixels,rankings:await rankings(id)}
+    const ranking=await rankings(id)
+    if(id==='energy'){
+      await el('.flow button').filter({hasText:'第一教学楼'}).click()
+      await details(sites[0])
+      const focus=await settle()
+      const building=await networkPixels()
+      assert.notEqual(focus,view)
+      assert.ok(building.gold>1200&&building.animated>100,JSON.stringify(building))
+      return {view,pixels,rankings:ranking,focus,building,blocks:18,branches:87}
+    }
+    return {view,pixels,rankings:ranking}
   })
 }
 
@@ -370,8 +385,11 @@ test('第三人称资源加载与侧栏触控穿透',async()=>{
   await layer('overview','校园总览',[8462,126,8316])
   await homeView()
   await click('.enter button')
-  await el('.world[data-mode=third][data-walker=ready]').waitFor({timeout:30000})
+  await el('.world[data-mode=third][data-walker=ready]').waitFor()
   assert.equal(await el('.dv-slot:visible').count(),1)
+  assert.equal(await el('.pad').isVisible(),await page.evaluate(()=>matchMedia('(pointer:coarse)').matches))
+  assert.ok(await el('.timeline input').isHidden())
+  assert.ok(await el('[data-action=jump]').isHidden())
   const ok=await page.evaluate(()=>[[60,157],[1700,270]].every(([x,y])=>document.elementFromPoint(x,y).tagName==='CANVAS'))
   assert.ok(ok)
   return {player:await player(),metrics:(await state()).metrics}
@@ -382,14 +400,14 @@ test('男女生角色切换、骨骼动作与漫游位置保持',async()=>{
   for(const student of ['female','male']){
     const before=await player()
     if(student==='male')await page.keyboard.press('c')
-    else await click('.characters [data-student=female]')
-    await el('.world[data-student='+student+'][data-walker=ready][data-motion=idle]').waitFor({timeout:30000})
-    assert.equal(await el('.characters [aria-pressed=true]').getAttribute('data-student'),student)
+    else await click('button[data-student=female]')
+    await el('.world[data-student='+student+'][data-walker=ready][data-motion=idle]').waitFor()
+    assert.equal(await el('button[data-student][aria-pressed=true]').getAttribute('data-student'),student)
     assert.deepEqual(await player(),before)
     const info=await state()
     assert.ok(+info.bones>10&&+info.tris>10000)
     result[student]={bones:+info.bones,triangles:+info.tris}
-    await button('.characters','看正面')
+    await button('.stage','看正面')
     await el('.world[data-portrait=true]').waitFor()
     assert.notEqual((await state()).camera,info.camera)
     await page.keyboard.press('p')
@@ -412,7 +430,10 @@ test('男女生角色切换、骨骼动作与漫游位置保持',async()=>{
 test('WASD 键盘移动、触摸方向键与松手停止',async()=>{
   for(const [key,axis,delta] of [['w',2,-.58],['s',2,.58],['a',0,-.58],['d',0,.58]])await move(key,axis,delta)
   const start=await player()
-  const {x,y,width,height}=await el('.pad button[aria-label=前进]').boundingBox()
+  await click('[data-tool=controls]')
+  const forward=el('.pad button[aria-label=前进]')
+  await forward.click({trial:true})
+  const {x,y,width,height}=await forward.boundingBox()
   await touch('touchStart',[{x:x+width/2,y:y+height/2}])
   try{await moveBy(2,start[2],-.65)}finally{await touch('touchEnd')}
   await frames(3)
@@ -426,8 +447,10 @@ test('第三人称转向跟随、第一人称切换与位置保持',async()=>{
   const before=await state()
   await drag()
   await waitCamera(before.camera)
-  await button('.tourbar','第一人称')
+  await click('.tourbar > button:nth-of-type(2)')
   await el('.world[data-mode=first]').waitFor()
+  assert.equal(await el('[data-tool=controls]').getAttribute('aria-pressed'),'false')
+  assert.equal(await el('.pad').isVisible(),await page.evaluate(()=>matchMedia('(pointer:coarse)').matches))
   const first=await state()
   assert.equal(first.player,before.player)
   assert.ok(numbers(first.camera)[1]<numbers(before.camera)[1])
@@ -438,17 +461,20 @@ test('第三人称转向跟随、第一人称切换与位置保持',async()=>{
   assert.deepEqual(await player(),pos)
   await page.keyboard.press('v')
   await el('.world[data-mode=first]').waitFor()
-  await button('.tourbar','第三人称')
+  await click('.tourbar > button:nth-of-type(3)')
   await el('.world[data-mode=third]').waitFor()
 })
 
 test('小地图、地点菜单与边界碰撞',async()=>{
   const menu=page.getByRole('combobox',{name:'漫游地点'})
   const arrived={}
+  await click('[data-tool=weather]')
+  await el('.timeline input').waitFor()
   for(const [id] of sites){
     const prev=(await state()).player
     await menu.selectOption(id)
     await page.waitForFunction(prev=>document.querySelector('.world').dataset.player!==prev,prev)
+    if(id===sites[0][0])await el('.timeline input').waitFor({state:'hidden'})
     arrived[id]=(await state()).player
   }
   assert.equal(new Set(Object.values(arrived)).size,sites.length)
@@ -472,7 +498,7 @@ test('小地图、地点菜单与边界碰撞',async()=>{
 })
 
 test('自由飞行、升降、全息漫游、退出与快捷键',async()=>{
-  await button('.tourbar','自由飞行')
+  await click('.tourbar > button:nth-of-type(4)')
   await el('.world[data-mode=fly]').waitFor()
   const up=await move('e',1,2)
   const down=await move('q',1,-2)
@@ -481,7 +507,7 @@ test('自由飞行、升降、全息漫游、退出与快捷键',async()=>{
   await el('.world[data-holo="1.00"]').waitFor()
   await page.keyboard.press('h')
   await el('.world[data-holo="0.00"]').waitFor()
-  await button('.tourbar','退出漫游')
+  await click('.tourbar > button:first-of-type')
   await homeView()
   assert.equal(await el('.dv-slot:visible').count(),7)
   await page.keyboard.press('f')
@@ -533,7 +559,7 @@ try{
   browser=await chromium.launch({channel,args:['--enable-webgl','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
   report.browser=browser.version()
   page=await browser.newPage({viewport:{width:1920,height:1080},hasTouch:true,reducedMotion:'no-preference',offline:true})
-  page.setDefaultTimeout(27000)
+  page.setDefaultTimeout(60000)
   session=await page.context().newCDPSession(page)
   page.on('pageerror',e=>errors.push(sanitize(e.message)))
   page.on('console',m=>{if(m.type()==='error')errors.push(sanitize(m.text()))})

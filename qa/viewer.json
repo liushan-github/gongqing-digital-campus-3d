@@ -1,7 +1,7 @@
 {
   "timeZone": "Asia/Shanghai",
-  "startedAt": "2026-12-20 03:41:45",
-  "sha256": "a2136583b3ecaf54cf9e3ece9d30175063dbb31f9f25e6bc9521f751e45d47f7",
+  "startedAt": "2026-12-20 04:28:52",
+  "sha256": "e3c8b6ecae6123fc8f639089237243fc003340e4bece85f23e1cf687f1daab48",
   "status": "通过",
   "checks": [
     "近看",
@@ -17,7 +17,6 @@
     "双人",
     "跳跃",
     "挥手",
-    "伸展",
     "待机"
   ],
   "errors": []

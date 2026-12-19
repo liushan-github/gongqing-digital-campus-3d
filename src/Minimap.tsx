@@ -151,7 +151,7 @@ export function Minimap({onVisit}:{onVisit:(id:string)=>void}){
   },[])
   useEffect(()=>{
     function key(e:KeyboardEvent){
-      if(!container.current?.closest('.tour:not([hidden])')||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
+      if(!container.current?.closest('.tour:not([hidden]):not(.indoors):not(.sitting)')||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
       if(e.target instanceof HTMLElement&&(e.target.matches('input,select,textarea')||e.target.isContentEditable))return
       if(e.code==='KeyR')setSelected('')
       if(e.code==='KeyM'||(expanded&&e.key==='Escape')){

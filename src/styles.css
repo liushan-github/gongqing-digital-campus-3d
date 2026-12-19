@@ -220,9 +220,14 @@ body:has(.stage.roaming) [data-block-id]:has(.dv-slot:not([data-slot=title])){vi
 .gestures{position:absolute;bottom:186px;right:40px;display:flex;flex-direction:column;gap:8px}
 .gestures button{display:flex;align-items:center;border-radius:8px;border:1px solid #85d4c680;background:#041e31df;color:#eafffc;font-size:18px;gap:10px;padding:9px 14px}
 .gestures kbd{color:#91f6d5;background:#123f52;border-radius:4px;font:600 14px/24px system-ui;text-align:center;width:36px}
-.gestures button:hover,.world[data-motion=jump]~.tour [data-action=jump],.world[data-motion=wave]~.tour [data-action=wave],.world[data-motion=stretch]~.tour [data-action=stretch]{border-color:#9dffdc;background:#196a62}
+.gestures button:hover,.world[data-motion=jump]~.tour [data-action=jump],.world[data-motion=wave]~.tour [data-action=wave]{border-color:#9dffdc;background:#196a62}
 .surface-state{position:absolute;bottom:calc(100% + 9px);right:0;font:500 15px/1.45 "PingFang SC",sans-serif;color:#e8fcff;background:#042137df;border-radius:6px;padding:5px 12px;white-space:pre;pointer-events:none}
 .surface-state:empty,.stage:has(.detail) .surface-state,.world[data-weather=clear][data-ice="0.000"][data-snow-cover="0.000"][data-wetness="0.000"]~.atmosphere .surface-state{display:none}
 .stage .legend{top:219px;height:39px}
 .stage[data-tab=people] .pin,.stage[data-tab=energy] .pin{padding:5px 10px;letter-spacing:.035em;font-size:15px}
 .stage[data-tab=people] .pin b,.stage[data-tab=energy] .pin b{font-size:16px}
+.stage .ice-tour{display:none;gap:8px;position:absolute;bottom:184px;left:50%;transform:translateX(-382px);align-items:center;padding:7px 14px;border:1px solid #91dcfc77;border-radius:7px;background:#062438eb;color:#c8f1ff;font-size:16px}
+.world[data-skate=true]~.tour .ice-tour{display:flex}
+.ice-tour:hover{background:#115a73}
+.ice-tour span:last-child,.world[data-surface=water]~.tour .ice-tour span:first-of-type{display:none}
+.world[data-surface=water]~.tour .ice-tour span:last-child{display:inline}

@@ -1,9 +1,10 @@
 import * as T from 'three'
 
-export type StudentAction='jump'|'wave'|'stretch'
+export type StudentAction='jump'|'wave'
+export type Seat='lesson'|'read'|'rest'|'clap'
 type Gait='idle'|'walk'|'run'
 export const speeds={walk:1.55,run:4.65}
-export const actionSeconds={jump:1.08,wave:2.2,stretch:3.6}
+export const actionSeconds={jump:1.08,wave:2.2}
 const {cos,sin,PI,sqrt,max,min}=Math,cycle=PI*2
 const V=T.Vector3,Q=T.Quaternion
 const X=new V(1,0,0),Y=new V(0,1,0),Z=new V(0,0,1),down=new V(0,-1,0)
@@ -11,8 +12,11 @@ const mix=T.MathUtils.lerp,smooth=T.MathUtils.smoothstep
 const spin=(axis:T.Vector3,angle:number)=>new Q().setFromAxisAngle(axis,angle)
 const rot=(pitch:number,yaw=0,roll=0)=>spin(Y,yaw).multiply(spin(X,pitch)).multiply(spin(Z,roll))
 const envelope=(t:number,inEnd:number,outStart:number,end:number)=>smooth(t,0,inEnd)*(1-smooth(t,outStart,end))
-type Fade={gesture:"wave"|"stretch",at:number,age:number}
-type Phase={name:Gait,position:number,second?:number,fade?:Fade,move?:number,run?:number,clock?:number,action?:StudentAction,elapsed?:number}
+type Fade={at:number,age:number}
+type Phase={
+  name:Gait,position:number,seat?:Seat|null,floorOffset?:number,second?:number,fade?:Fade,move?:number,run?:number,clock?:number,action?:StudentAction,elapsed?:number
+  slip?:number,slipSpeed?:number,sideSlip?:number,slipTarget?:number,sideTarget?:number
+}
 
 export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[],k:number){
   // All constraints run in metres in the character's unrotated local frame.
@@ -40,7 +44,8 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     const sign=i===0?1:-1
     const a=shin.bone.position.length()*k,b=foot.bone.position.length()*k
     return {sign,a,b,thigh,shin,foot,arm,forearm,hand,shoulder:joint(side+'Shoulder'),ankle:new V(),pitch:0,
-      hip:thigh.bone.position.clone().multiplyScalar(k),start:new V(),sole:new Float32Array(81)}
+      hip:thigh.bone.position.clone().multiplyScalar(k),start:new V(),sole:new Float32Array(81),
+      grid:new Map<number,number>(),samples:[] as {index:number,p:T.Vector3}[]}
   })
   // A support function of the actual outsole, precomputed once per character.
   // Heel strike and toe-off therefore have different ankle heights.
@@ -51,10 +56,41 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     const y=attr.getY(i)*k
     if(y>.123)continue
     const limb=joints[attr.getX(i)>0?0:1],sole=limb.sole
+    // Keep the lowest real skinned vertex in each 2 cm patch of the outsole.
+    // This includes the toe and heel, which flex separately on these rigs.
+    const cell=Math.floor(attr.getX(i)*k*50)*1024+Math.floor(attr.getZ(i)*k*50)
+    const old=limb.grid.get(cell)
+    if(old===undefined||attr.getY(old)>attr.getY(i))limb.grid.set(cell,i)
     const dy=limb.foot.position.y-y,dz=attr.getZ(i)*k-limb.foot.position.z
     for(let j=0;j<sole.length;j++){
       sole[j]=max(sole[j],dy*cosPitch[j]+dz*sinPitch[j])
     }
+  }
+
+  for(const l of joints){
+    for(const index of l.grid.values())l.samples.push({index,p:new V()})
+    l.grid.clear()
+  }
+  // Caller updates the body's world matrices after placing it on the terrain.
+  // Average the footprint within 4 mm of its low point so it doesn't jitter
+  // between individual tread vertices while the shoe is flat on the ground.
+  function contactPoint(l:typeof joints[number]){
+    let low=Infinity
+    for(const {index,p} of l.samples){
+      mesh.getVertexPosition(index,p).applyMatrix4(mesh.matrixWorld)
+      low=min(low,p.y)
+    }
+    const point=new V()
+    let sum=0
+    for(const {p} of l.samples){
+      const w=1-smooth(p.y-low,0,.004)
+      point.addScaledVector(p,w)
+      sum+=w
+    }
+    return point.divideScalar(sum).setY(low)
+  }
+  function soles(){
+    return {left:contactPoint(joints[0]),right:contactPoint(joints[1])}
   }
 
   // Preserve the recorded breathing, shoulder movement and finger articulation.
@@ -74,12 +110,99 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
   const clockScale=k/1.819
   let clock=0,position=0,second=0,move=0,run=0,name:Gait='idle'
   let extra:StudentAction|undefined,elapsed=0,altitude=0
-  let fade:Fade|undefined
+  let fade:Fade|undefined,seated:Seat|null=null,floorOffset=0
+  let slip=0,slipSpeed=0,sideSlip=0,slipTarget=0,sideTarget=0
+  // The direction of the skid is in the character's local X axis (+ left).
+  function balance(strength:number,lateral:number){
+    if(seated)return
+    slipTarget=T.MathUtils.clamp(strength,0,1)
+    sideTarget=T.MathUtils.clamp(lateral,-1,1)
+  }
   function action(id:StudentAction){
-    if(extra==='jump'||extra===id||fade&&id!=='jump')return false
-    if(extra)fade={gesture:extra,at:elapsed,age:0}
+    if(seated||extra==='jump'||extra===id)return false
+    if(extra)fade={at:elapsed,age:0}
     extra=id;elapsed=0
     return true
+  }
+
+  // Solve a chain in the student's own frame. The pole fixes which way the
+  // knee or elbow bends, so no camera or world transform can reverse it.
+  function solve(origin:T.Vector3,end:T.Vector3,pole:T.Vector3,a:number,b:number){
+    const axis=end.clone().sub(origin),dist=axis.length()
+    axis.normalize()
+    pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+    const along=(a*a-b*b+dist*dist)/(2*dist)
+    const upper=axis.clone().multiplyScalar(along).addScaledVector(pole,sqrt(max(0,a*a-along*along)))
+    const lower=end.clone().sub(origin).sub(upper)
+    return {upper:upper.normalize(),lower:lower.normalize()}
+  }
+  function point(j:Joint,parent:Joint,start:T.Vector3){
+    return j.bone.position.clone().multiplyScalar(k).applyQuaternion(parent.pose).add(start)
+  }
+  function aim(j:Joint,parent:Joint,dir:T.Vector3){
+    set(j,parent,new Q().setFromUnitVectors(down,dir).multiply(j.straight))
+  }
+  function legs(l:typeof joints[number],origin:T.Vector3,pole:T.Vector3){
+    const {upper,lower}=solve(origin,l.ankle,pole,l.a,l.b)
+    aim(l.thigh,hips,upper)
+    aim(l.shin,l.thigh,lower)
+    set(l.foot,l.shin,spin(X,l.pitch).multiply(l.foot.bind))
+  }
+
+  function sit(kind:Seat){
+    altitude=0
+    const reading=kind==='read',rest=kind==='rest',clap=kind==='clap'
+    const breath=sin(clock*1.65),scan=sin(clock*1.13)
+    const tall=k>1.75
+    // The shorter rig sits slightly nearer the front of a 46 cm seat.
+    // Its thigh skin has greater clearance at the back of the cushion.
+    // On a deeper wooden bench the feet have another 32 mm to travel.
+    // Move the pelvis forward to clear the front slats as the shin descends.
+    const bench=rest?T.MathUtils.clamp(-floorOffset/.032,0,1):0
+    const root=new V(0,mix(tall?.619:.625,tall?.638:.632,bench),mix(tall?.006:.095,tall?.119:.162,bench))
+    hips.bone.position.copy(root).divideScalar(k)
+    set(hips,null,rot(.07).multiply(hips.bind))
+    const lean=(reading?.244:rest?.152:.112)+.009*breath
+    set(spine,hips,rot(.51*lean).multiply(spine.bind))
+    set(middle,spine,rot(.78*lean).multiply(middle.bind))
+    set(chest,middle,rot(lean,.009*scan).multiply(chest.bind))
+    set(neck,chest,rot(reading?.366:.07,.016*scan).multiply(neck.bind))
+    const pitch=reading?.59+.013*breath:.005+.029*sin(clock*.73)
+    const yaw=reading?.082*scan:rest?.39*sin(clock*.62)+.048*scan:.08*sin(clock*.62)+.014*scan
+    set(head,neck,rot(pitch,yaw,.012*sin(clock*.79)).multiply(head.bind))
+    const chestPoint=point(chest,middle,point(middle,spine,point(spine,hips,root)))
+    for(const {j} of captures)if(j.bone.name.includes('Hand'))j.bone.quaternion.copy(j.local)
+    // Brief palm contact and recoil at approximately 140 bpm.
+    const open=clap?Math.abs(sin(clock*PI*2.33))**1.25:0
+    for(const l of joints){
+      // Law of cosines for 91° and 95.5° seated knees respectively.
+      // Both outsoles stay horizontal without changing the shin length.
+      const side=l.sign,hip=point(l.thigh,hips,root)
+      const x=side*.121,y=l.sole[20]+floorOffset
+      const extension=mix(tall?1:5.5,tall?7:12,bench)
+      l.pitch=0
+      l.ankle.set(x,y,hip.z+sqrt(max(0,l.a*l.a+l.b*l.b+2*l.a*l.b*sin(extension*PI/180)-(hip.x-x)**2-(hip.y-y)**2)))
+      legs(l,hip,new V(side*.04,0,1))
+      set(l.shoulder,chest,chest.pose.clone().multiply(l.shoulder.local))
+      const shoulder=point(l.arm,l.shoulder,point(l.shoulder,chest,chestPoint))
+      // The 35.4 × 24.6 cm open book is centred at (0, .925, .419), tilted
+      // -.62 radians about X. The thumbs face up and fingers curl behind it.
+      const wrist=reading?(tall?new V(side*.2266,.8623,.3026):new V(side*.2169,.8326,.2912))
+        :rest?new V(side*.148,mix(tall?.685:.657,tall?.676:.642,bench),mix(tall?.217:.274,tall?.328:.343,bench))
+        :clap?new V(side*((tall?.044:.0394)+.107*open),.928+.011*open,.301-.043*open)
+        :new V(side*.138,tall?.802:.807,.321+.011*side)
+      const a=l.forearm.bone.position.length()*k,b=l.hand.bone.position.length()*k
+      const elbow=.39+(tall?0:.51*bench)
+      const {upper,lower}=solve(shoulder,wrist,new V(elbow*side,-1,-.58),a,b)
+      aim(l.arm,l.shoulder,upper)
+      aim(l.forearm,l.arm,lower)
+      const palm=reading?rot(tall?-2.006:-1.927,0,side*(tall?-.032:-.153))
+        :rest?rot(-1.455,0,-side*.142)
+        :clap?rot(-2.32,0,side*(.114-.28*open))
+        :rot(-1.54,0,-side*.22)
+      const twist=reading?(tall?.093:.237):clap?.02:-1.38
+      set(l.hand,l.forearm,palm.multiply(spin(Y,side*twist)).multiply(l.hand.straight))
+    }
   }
 
   function pose(){
@@ -89,12 +212,14 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     const crouch=smooth(t,0,.14)*(1-smooth(t,.14,takeoff))+.78*smooth(t,land,land+.095)*(1-smooth(t,land+.095,1.08))
     const tuck=sin(PI*u)**2
     altitude=.5*9.81*(land-takeoff)**2*u*(1-u)
-    const waveTime=extra==='wave'?elapsed:fade?.gesture==='wave'?fade.at+fade.age:0
-    const stretchTime=extra==='stretch'?elapsed:fade?.gesture==='stretch'?fade.at+fade.age:0
-    const release=fade?1-smooth(fade.age,0,extra==='jump'?.34:.49):0
+    const waveTime=extra==='wave'?elapsed:fade?fade.at+fade.age:0
+    const release=fade?1-smooth(fade.age,0,.34):0
     const wave=envelope(waveTime,.42,1.78,actionSeconds.wave)*(extra==='wave'?1:release)
-    const stretch=envelope(stretchTime,1.12,2.48,actionSeconds.stretch)*(extra==='stretch'?1:release)
-    const breathe=sin(clock*1.77),phase=position*cycle,travel=move*(1-jump)
+    // Shorten the stride and widen the base of support before the shoulders
+    // and arms counter the lateral slide. Action poses take precedence.
+    const brace=slip*(1-jump)*(1-.25*wave)
+    const lateral=brace*sideSlip
+    const breathe=sin(clock*1.77),phase=position*cycle,travel=move*(1-jump)*(1-.46*brace)
     const drive=travel*run,angle=cos(phase),weight=sin(phase+.18)
     const times=[clock%motions[0].clip.duration,(((position+second)*.5+.353)%1)*motions[1].clip.duration,
       (((position+second)*.5+.192)%1)*motions[2].clip.duration]
@@ -103,17 +228,18 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
       const read=(i:number,tmp:T.Quaternion)=>samples[i]?tmp.fromArray(samples[i]!.evaluate(times[i])):tmp.copy(j.local)
       read(0,q).slerp(read(1,q1).slerp(read(2,q2),run),travel)
       const finger=j.bone.name.includes('Hand')
-      const retain=finger?.68*(1-(j.bone.name.includes('Right')?wave:0))*(1-.8*stretch):.35-.25*drive
+      const openHand=(1-(j.bone.name.includes('Right')?wave:0))*(1-.72*brace)
+      const retain=finger?.68*openHand:.35-.25*drive
       j.bone.quaternion.copy(j.local).slerp(q,retain)
     }
     const hipYaw=-angle*(.098+.038*run)*travel
     const shift=travel*(.026-.014*run)*weight+(1-move)*.012*sin(clock*1.19)
     const root=hips.position.clone()
-    root.x+=shift
-    root.z-=.096*crouch+.047*drive
-    root.y+=altitude-.007-.003*breathe-.178*crouch-.095*tuck
+    root.x+=shift-.038*lateral
+    root.z-=.096*crouch+.047*drive+.067*brace
+    root.y+=altitude-.007-.003*breathe-.178*crouch-.095*tuck-.089*brace
     root.y-=travel*mix(.022+.024*cos(phase*2-.60),.092+.037*cos(phase*2-1.78),run)
-    set(hips,null,rot(.058*drive,hipYaw,-.033*weight*travel).multiply(hips.bind))
+    set(hips,null,rot(.058*drive+.054*brace,hipYaw,-.033*weight*travel+.045*lateral).multiply(hips.bind))
     for(const l of joints){
       const f=(position+(l.sign<0?.5:0))%1
       const contact=mix(.568,.296,run)
@@ -132,32 +258,22 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
       const pass=flight*mix(.073,.247+.135*cos(PI*swing),run)*clockScale
       const air=.059*drive*sin(PI*T.MathUtils.clamp(((f%.5)-contact)/max(.01,.5-contact),0,1))**2
       const roll=.107*sin(l.pitch)+(l.pitch>0?.15:-.065)*(1-cos(l.pitch))
-      l.ankle.set(l.foot.position.x*(.91-.20*travel),
+      l.ankle.set(l.foot.position.x*(.91-.20*travel)+l.sign*.056*brace+.022*lateral,
         y+altitude+pass*travel+air+tuck*(l.sign<0?.053:0),
         l.foot.position.z+travel*reach+roll+(.084*l.sign-.095)*tuck)
       l.start.copy(l.hip).applyQuaternion(hips.pose)
-      // Let the pelvis settle rather than stretching a locked leg.
+      // Let the pelvis settle before a knee locks.
       const dx=l.ankle.x-root.x-l.start.x,dz=l.ankle.z-root.z-l.start.z
       root.y=min(root.y,l.ankle.y-l.start.y+sqrt(max(0,(l.a+l.b-.0006)**2-dx*dx-dz*dz)))
     }
     hips.bone.position.copy(root).divideScalar(k)
     for(const l of joints){
-      const origin=l.start.add(root)
-      const axis=l.ankle.clone().sub(origin),dist=axis.length()
-      axis.normalize()
-      const pole=new V(.072*l.sign,0,1)
-      pole.addScaledVector(axis,-pole.dot(axis)).normalize()
-      const along=(l.a*l.a-l.b*l.b+dist*dist)/(2*dist)
-      const upper=axis.clone().multiplyScalar(along).addScaledVector(pole,sqrt(max(0,l.a*l.a-along*along)))
-      const lower=l.ankle.clone().sub(origin).sub(upper)
-      set(l.thigh,hips,new Q().setFromUnitVectors(down,upper.normalize()).multiply(l.thigh.straight))
-      set(l.shin,l.thigh,new Q().setFromUnitVectors(down,lower.normalize()).multiply(l.shin.straight))
-      set(l.foot,l.shin,spin(X,l.pitch).multiply(l.foot.bind))
+      legs(l,l.start.add(root),new V(.072*l.sign,0,1))
     }
     // Counter-rotation travels from pelvis through ribs. Keep the eyes level.
-    const lean=.036*travel+.105*drive+.32*crouch+.096*tuck-.046*stretch+.009*breathe
-    const chestYaw=-hipYaw*.76+.04*wave
-    const sideBend=.095*stretch*sin(stretchTime*2.38)
+    const lean=.036*travel+.105*drive+.32*crouch+.096*tuck+.009*breathe+.204*brace
+    const chestYaw=-hipYaw*.76+.04*wave-.105*lateral
+    const sideBend=.18*lateral
     function torso(j:Joint,parent:Joint,pitch:number,yaw:number,roll:number){
       const residual=j.local.clone().invert().multiply(j.bone.quaternion)
       set(j,parent,rot(pitch,yaw,roll).multiply(j.bind).multiply(residual))
@@ -166,46 +282,58 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     torso(middle,spine,lean*.78,hipYaw*.07,sideBend*.68)
     torso(chest,middle,lean,chestYaw,sideBend)
     torso(neck,chest,lean*.58,chestYaw*.63,sideBend)
-    torso(head,neck,lean*.24-.097*stretch+.035*wave,.054*sin(clock*.91)*(1-move)-.115*wave,sideBend*.55+.049*wave)
+    torso(head,neck,lean*.24+.035*wave,.054*sin(clock*.91)*(1-move)-.115*wave,sideBend*.55+.049*wave)
 
     for(const l of joints){
       const side=l.sign,greet=side<0?wave:0
       const elbowSwing=sin(phase-.5*PI-.1)*side
       const pump=elbowSwing*travel
       const flap=sin((waveTime-.42)*9.5)
-      const raise=.155*greet+.36*stretch
+      const reach=brace*(1-.25*side*sideSlip+.057*side*sin(clock*6))
+      const raise=.155*greet+.13*reach*(1-greet)
       const shoulder=l.shoulder
       set(shoulder,chest,spin(Z,side*raise).multiply(chest.pose).multiply(shoulder.bone.quaternion))
       const upstroke=smooth(t,.092,.405)*(1-smooth(t,.54,.95))
       let upper=-.10+.025*sin(clock*1.62+side)+pump*mix(.323,.666,run)-.07*drive
       upper+=upstroke*1.2-.44*crouch+.076*tuck*side
       let fore=upper+.261+.089*pump+drive*1.11+.32*upstroke
-      let hand=fore-.079-.062*drive
-      upper=mix(mix(upper,1.4,greet),2.736,stretch)
-      fore=mix(mix(fore,2.82+.056*flap,greet),3.048,stretch)
-      hand=mix(mix(hand,2.934+.109*flap,greet),3.075,stretch)
-      const out=.241+.04*travel+.083*jump
-      const arc=.37*sin(PI*stretch)
-      const abduct=mix(mix(out,.787,greet),.28,stretch)+arc
-      const foreOut=mix(mix(.111-.045*pump,.028+.247*flap,greet),-.024,stretch)+arc*.75
-      const wrist=mix(mix(.056,.02+.44*sin((waveTime-.45)*9.5),greet),-.09,stretch)+arc*.6
+      upper=mix(upper,.38+.15*side*sideSlip+.12*pump,brace)
+      fore=mix(fore,.94+.18*side*sideSlip+.16*pump,brace)
+      let hand=fore-.079-.062*drive-.11*brace
+      upper=mix(upper,1.4,greet)
+      fore=mix(fore,2.82+.056*flap,greet)
+      hand=mix(hand,2.934+.109*flap,greet)
+      const out=.241+.04*travel+.083*jump+.835*reach
+      const abduct=mix(out,.787,greet)
+      const foreOut=mix(.111-.045*pump+.77*reach,.028+.247*flap,greet)
+      const wrist=mix(.056+.89*reach,.02+.44*sin((waveTime-.45)*9.5),greet)
       function armPose(j:Joint,parent:Joint,elevation:number,spread:number,twist:number){
         const target=rot(-elevation,.58*chestYaw,spread*side).multiply(spin(Y,twist)).multiply(j.straight)
         set(j,parent,target)
       }
+      const pronation=-side*brace*(1-greet)
       armPose(l.arm,shoulder,upper,abduct,.29*greet)
-      armPose(l.forearm,l.arm,fore,foreOut,.96*greet)
-      armPose(l.hand,l.forearm,hand,wrist,1.42*greet)
+      armPose(l.forearm,l.arm,fore,foreOut,.96*greet+.33*pronation)
+      armPose(l.hand,l.forearm,hand,wrist,1.42*greet+.58*pronation)
     }
   }
   function step(moving:boolean,sprint:boolean,dt:number){
-    name=moving?(sprint?'run':'walk'):'idle'
     clock+=dt
-    if(fade&&(fade.age+=dt)>=.49)fade=undefined
+    if(seated){sit(seated);return seated}
+    name=moving?(sprint?'run':'walk'):'idle'
+    if(fade&&(fade.age+=dt)>=.34)fade=undefined
     if(extra){
       elapsed+=dt
       if(elapsed>=actionSeconds[extra]){extra=undefined;elapsed=0}
     }
+    // A released key can still leave the student coasting on ice.
+    const target=slipTarget
+    // Analytic critically damped response prevents a one-frame arm snap
+    // on crossing the boundary between dry pavement and ice.
+    const omega=20,decay=Math.exp(-omega*dt),impulse=(slipSpeed+omega*(slip-target))*dt
+    slip=target+(slip-target+impulse)*decay
+    slipSpeed=(slipSpeed-omega*impulse)*decay
+    sideSlip=T.MathUtils.damp(sideSlip,target>0?sideTarget:0,15,dt)
     move=T.MathUtils.damp(move,moving?1:0,moving?19:16,dt)
     run=T.MathUtils.damp(run,sprint&&moving?1:0,12,dt)
     const next=position+dt*(moving?1:move)/(mix(.917,.664,run)*clockScale)
@@ -214,14 +342,78 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     pose()
     return extra??name
   }
-  function phase():Phase{return {name,position,second,fade:fade&&{...fade},move,run,clock,action:extra,elapsed}}
+  function phase():Phase{return {name,position,seat:seated,floorOffset,second,slip,slipSpeed,sideSlip,slipTarget,sideTarget,fade:fade&&{...fade},move,run,clock,action:extra,elapsed}}
   function sync(s?:Phase){
     name=s?.name??'idle';position=s?.position??0;second=s?.second??0
     fade=s?.fade&&{...s.fade}
+    seated=s?.seat??null;floorOffset=s?.floorOffset??0
+    slip=s?.slip??0;slipSpeed=s?.slipSpeed??0;sideSlip=s?.sideSlip??0
+    slipTarget=s?.slipTarget??0;sideTarget=s?.sideTarget??0
     move=s?.move??Number(name!=='idle');run=s?.run??Number(name==='run')
     clock=s?.clock??0;extra=s?.action;elapsed=s?.elapsed??0
-    pose()
+    if(seated)sit(seated)
+    else pose()
+  }
+  function seat(kind:Seat|null,offset=0){
+    const floor=kind?T.MathUtils.clamp(offset,-.032,.02):0
+    if(seated!==kind||floorOffset!==floor)sync({name:'idle',position:0,seat:kind,floorOffset:floor,clock})
   }
   sync()
-  return {step,phase,sync,action,lift:()=>altitude}
+  return {step,phase,sync,action,lift:()=>altitude,soles,balance,seat}
+}
+
+// The teacher is a SkeletonUtils clone of the standing student. Cache its
+// neutral, body-relative joint frames once and pose from them on every tick.
+// This leaves the shared geometry and the player's own skeleton untouched.
+const teachers=new WeakMap<T.Object3D,(seconds:number)=>void>()
+function lecture(body:T.Object3D){
+  body.updateWorldMatrix(true,true)
+  const inverse=body.getWorldQuaternion(new Q()).invert()
+  function control(name:string){
+    const bone=body.getObjectByName('mixamorig'+name)
+    if(!bone?.parent)throw Error('讲师缺少关节 '+name)
+    const initial=inverse.clone().multiply(bone.getWorldQuaternion(new Q())).normalize()
+    const base=inverse.clone().multiply(bone.parent.getWorldQuaternion(new Q())).normalize().invert()
+    return (delta:T.Quaternion,parent:T.Quaternion)=>{
+      bone.quaternion.copy(base).multiply(parent.clone().invert()).multiply(delta).multiply(initial).normalize()
+      return delta
+    }
+  }
+  const identity=new Q(),spine=control('Spine'),chest=control('Spine2')
+  const neck=control('Neck'),head=control('Head')
+  const arms=['Left','Right'].map((name,i)=>({
+    side:i===0?1:-1,arm:control(name+'Arm'),fore:control(name+'ForeArm'),hand:control(name+'Hand')
+  }))
+  return (t:number)=>{
+    const phase=t%13.6
+    const point=envelope(phase-6.35,.95,3.04,4.06)
+    const address=envelope(phase-.45,1.06,3.32,4.26)+envelope(phase-10.17,.62,1.57,2.46)
+    const beat=sin(t*5.07)*.096+sin(t*2.83)*.072
+    const nod=envelope(phase-3.8,.37,1.06,1.56)*sin(t*7.4)*.105
+    const yaw=sin(.77*t)*.142+.072*sin(1.31*t)+point*.71
+    const breath=sin(t*1.71)*.012
+    // From the left of the screen face the centre rows. Glance over to the
+    // presentation during the pointing phrase without pivoting the feet.
+    body.rotation.y=.32
+    const mid=spine(rot(.022+breath,.047*point),identity)
+    const upper=chest(rot(.038+breath,.16*point+.027*sin(t),.025*point),mid)
+    const collar=neck(rot(.025+nod*.5,yaw*.57),upper)
+    head(rot(.039+nod+.027*sin(t*1.38)-.116*point,yaw,.024*sin(t*.84)),collar)
+    for(const {side,arm,fore,hand} of arms){
+      const indicate=side>0?point:0
+      const explain=side<0?address:address*.48
+      const gesture=explain*(1-indicate)
+      const elbow=.06+.29*gesture+.028*sin(t*1.84+side)
+      const lift=.82+gesture*(.79+beat)+.082*sin(t*2.2+side)
+      const angle=indicate*.64
+      const a=arm(rot(-elbow,angle,side*(.09+.113*gesture+.92*indicate)),upper)
+      const f=fore(rot(-mix(lift,1.62+beat,indicate),angle,side*(-.17+.25*gesture+1.50*indicate)),a)
+      hand(rot(-mix(lift+.12+.08*gesture,1.68+beat,indicate),angle,side*(-.27+.21*gesture+1.63*indicate)),f)
+    }
+  }
+}
+export function teach(instructor:T.Object3D,seconds:number){
+  let animate=teachers.get(instructor)
+  if(!animate){animate=lecture(instructor);teachers.set(instructor,animate)}
+  animate(seconds)
 }

@@ -72,6 +72,7 @@ export function precipitation(world:T.Scene,fx:Effects){
         vec3 pt=cameraPosition+d;
         float dist=length(d/scale);
         alpha=(1.-smoothstep(11.3,17.,dist))*smoothstep(.65,2.2,dist)*smoothstep(.05,.32,pt.y);
+        if(pt.y<3.44&&abs(pt.x+58.)<2.51&&abs(pt.z-82.)<55.)alpha=0.;
         alpha*=mix(.31,.91,snow)*(.48+.52*seed.w)*(.78+.22*daylight);
         vec4 v=viewMatrix*vec4(pt,1.);
         vec2 streak=(viewMatrix*vec4(velocity,0.)).xy;

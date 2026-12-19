@@ -23,7 +23,7 @@ async function start(){
     return m
   })
   let role=0,motion=0,paused=false,close=false,back=false,wire=false
-  const gestures=['jump','wave','stretch'] as const
+  const gestures=['jump','wave'] as const
   const pressed=(b:HTMLElement,on:boolean)=>b.setAttribute('aria-pressed',String(on))
   function layout(){
     let total=0

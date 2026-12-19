@@ -29,12 +29,14 @@ export const botanicalLight=/* glsl */`
   #endif
   #ifdef CANOPY
     {
-      // Distant cutouts are crossed, so their planar normals do not describe
-      // a real crown. Light them with the height of each leaf above its roots.
-      float exposure=smoothstep(-.36,.49,vLocal.y);
-      float tint=.86+.13*sin(wp.x*.18+wp.z*.25)+.055*cos(wp.z*.47);
-      outgoingLight=mix(outgoingLight*.33,
-        diffuseColor.rgb*vec3(.80,.93,.92)*(.14+.83*daylight)*tint*(.56+.56*exposure),.91);
+      // Crown volume and projected sunlight use the same frame as the
+      // curved silhouette, independent of the mesh's original panel normal.
+      float exposure=smoothstep(-.31,.47,vLocal.y);
+      float sun=max(0.,dot(normalize(crownAxis),sunDir));
+      float tint=.90+.115*sin(wp.x*.18+wp.z*.25)+.055*cos(wp.z*.47);
+      float lobe=(.45+.55*exposure+.36*sun*(1.-clouds))*(.14+.87*daylight);
+      vec3 radiance=diffuseColor.rgb*vec3(.90,1.,.96)*lobe*tint;
+      outgoingLight=mix(outgoingLight*.43,radiance,.88);
     }
   #endif
   #ifdef FOLIAGE
@@ -43,14 +45,19 @@ export const botanicalLight=/* glsl */`
       vec3 leafNormal=inverseTransformDirection(normal,viewMatrix);
       float back=max(0.,dot(viewDirPlant,-sunDir));
       float thin=.31+.69*max(0.,dot(leafNormal,-sunDir));
-      float sunThrough=daylight*thin*(.19+.94*pow(back,3.5));
-      float skyFill=.68+.32*smoothstep(1.,9.,wp.y);
-      vec3 scatter=vec3(.37,.48,.42)*skyFill*(.116+.884*daylight);
-      scatter+=vec3(1.18,.88,.40)*sunThrough*(1.-.46*wetness);
-      // KTX atlas colours are multiplied by per-leaf ambient occlusion.
-      outgoingLight=outgoingLight*1.06+diffuseColor.rgb*scatter;
+      float sunThrough=daylight*(1.-.86*clouds)*thin*(.17+.98*pow(back,3.5));
+      // Normalised leaf coordinates describe a crown volume. Interior
+      // branches receive less skylight than the exposed outer leaf clusters.
+      float outer=smoothstep(.17,.93,length(vLocal));
+      float exposure=.52+.29*outer+.24*smoothstep(-.93,.78,vLocal.y);
+      float edgeSun=clamp(.58+.49*dot(crownAxis,sunDir),.12,1.);
+      vec3 scatter=vec3(.38,.50,.43)*exposure*(.116+.884*daylight);
+      scatter+=mix(vec3(1.18,.94,.40),vec3(1.55,.58,.22),sunset)*sunThrough*
+          (.32+.79*edgeSun)*(1.-.46*wetness);
+      // KTX atlas colours retain baked per-leaf occlusion and veins.
+      outgoingLight=outgoingLight*(.66+.46*exposure)+diffuseColor.rgb*scatter;
       float gloss=pow(max(0.,dot(reflect(-sunDir,leafNormal),viewDirPlant)),24.);
-      outgoingLight+=gloss*daylight*(.007+.053*wetness)*vec3(1.,.93,.7);
+      outgoingLight+=gloss*daylight*(1.-.86*clouds)*(.009+.073*wetness)*vec3(1.,.93,.7);
     }
   #endif
   #ifdef HEDGE
@@ -67,7 +74,9 @@ export const botanicalLight=/* glsl */`
       float fissure=texture2D(map,vMapUv*vec2(3.73,1.48)+.036).g;
       outgoingLight*=1.+clamp(2.35*(fissure-.152),-.29,.37)*detail;
       float damp=1.-smoothstep(.04,.62+fissure*.89,wp.y);
-      outgoingLight*=mix(vec3(1.),vec3(.58,.77,.65),damp);
+      float rootMoss=smoothstep(-.28,.30,breeze(wp.xz*6.+wp.y*2.1))*damp;
+      outgoingLight*=mix(vec3(1.),vec3(.62,.78,.67),damp)*(1.-wetness*.22);
+      outgoingLight+=daylight*rootMoss*vec3(.006,.014,.003);
       outgoingLight+=diffuseColor.rgb*vec3(.06,.078,.066)*daylight;
     }
   #endif
@@ -83,6 +92,43 @@ export const botanicalLight=/* glsl */`
   #endif
 `
 
+// One bent, camera-facing surface per distant tree. Its bottom edge always
+// remains planted. Seen from above, the crown folds back over the trunk.
+export function distantCanopy(material:T.MeshLambertMaterial|T.MeshStandardMaterial){
+  const compile=material.onBeforeCompile.bind(material)
+  const key=material.customProgramCacheKey()
+  material.customProgramCacheKey=()=>key+'-curved'
+  material.onBeforeCompile=(shader,renderer)=>{
+    compile(shader,renderer)
+    shader.fragmentShader='varying vec3 crownAxis;\n'+shader.fragmentShader
+    shader.vertexShader='varying vec3 crownAxis;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',/* glsl */`
+      #include <begin_vertex>
+      vec3 root=instanceMatrix[3].xyz;
+      vec3 eyeTree=cameraPosition-root;
+      float elevation=clamp(eyeTree.y/max(.01,length(eyeTree)),0.,1.);
+      vec2 front=normalize(eyeTree.xz+vec2(.00001));
+      vec2 sideTree=vec2(front.y,-front.x);
+      float scaleX=length(instanceMatrix[0].xz);
+      float scaleY=instanceMatrix[1].y;
+      float seed=sin(dot(root.xz,vec2(.74,1.25)));
+      float tilt=elevation*smoothstep(-.44,.03,position.y);
+      float x=position.x*sign(seed+.00001);
+      float cap=max(0.,1.-3.8*x*x-5.1*(position.y-.12)*(position.y-.12));
+      float thickness=.29*cap;
+      float height=position.y-.024;
+      float retreat=(position.y-.14)*tilt;
+      vec2 delta=sideTree*scaleX*(x+.063*seed*cap)+front*scaleY*
+                 (thickness*(1.-.65*tilt)-retreat);
+      transformed.x=dot(delta,instanceMatrix[0].xz)/(scaleX*scaleX);
+      transformed.z=dot(delta,instanceMatrix[2].xz);
+      transformed.y=height+tilt*(thickness-(position.y-.14)*.69);
+      vec2 radial=sideTree*x+front*(.29*cap-retreat);
+      crownAxis=vec3(radial.x,position.y-.11+tilt*.22,radial.y);
+    `)
+  }
+}
+
 // Use distinct vertex uniform names so the common fragment lighting module
 // and this wind pass can evolve independently. Shadow geometry stays still.
 export function plantMotion<M extends T.MeshLambertMaterial|T.MeshStandardMaterial>(
@@ -96,7 +142,24 @@ export function plantMotion<M extends T.MeshLambertMaterial|T.MeshStandardMateri
     shader.uniforms.plantWind=fx.u.wind
     shader.uniforms.plantSnow=fx.u.snowCover
     if(kind==='grass')shader.fragmentShader='#define GRASS_BLADE\n'+shader.fragmentShader
-    if(kind==='bark')shader.fragmentShader='#define TREE_BARK\n'+shader.fragmentShader
+    if(kind==='leaf'){
+      shader.fragmentShader='varying vec3 crownAxis;\n'+shader.fragmentShader
+      shader.vertexShader='varying vec3 crownAxis;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\n crownAxis=mat3(instanceMatrix)*position/length(instanceMatrix[1].xyz);')
+    }
+    if(kind==='bark'){
+      shader.fragmentShader='#define TREE_BARK\n'+shader.fragmentShader
+        .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+          roughnessFactor-=.24*wetness;`)
+        .replace('#include <normal_fragment_maps>',/* glsl */`
+          #include <normal_fragment_maps>
+          #ifdef USE_NORMALMAP_TANGENTSPACE
+            vec2 ridges=texture2D(normalMap,vNormalMapUv*vec2(3.73,1.48)+.036).xy*2.-1.;
+            float ridged=.57*(1.-smoothstep(4.,17.,length(vViewPosition)));
+            normal=normalize(normal+tbn*vec3(ridges*sign(normalScale)*ridged,0.));
+          #endif
+        `)
+    }
     const sway=kind==='grass'?/* glsl */`
       vec3 rootPlant=instanceMatrix[3].xyz;
       float plantRange=length(rootPlant-cameraPosition);

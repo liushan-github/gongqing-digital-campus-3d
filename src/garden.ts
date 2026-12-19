@@ -43,13 +43,16 @@ class Batch{
   mesh(material:T.MeshLambertMaterial,name:string,shade:boolean){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
+    // Retain HDR highlights on petals while halving colour bandwidth.
+    g.setAttribute('color',new T.Float16BufferAttribute(this.colors.map(v=>T.DataUtils.toHalfFloat(v)),3))
     if(material.map){
       const uv=[]
       for(let i=0;i<this.positions.length;i+=3)uv.push(this.positions[i]/3,this.positions[i+2]/3)
       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     }
     g.setIndex(this.indices);g.computeVertexNormals()
+    const normals=Int16Array.from(g.attributes.normal.array,n=>Math.round(32767*n))
+    g.setAttribute('normal',new T.Int16BufferAttribute(normals,3,true))
     const mesh=new T.Mesh(g,material)
     mesh.receiveShadow=true;mesh.castShadow=shade;mesh.name=name
     return mesh
@@ -97,33 +100,42 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
   }
 
   // Keep the planting detail independent of the path and collision seeds.
-  const sprig=random(4481)
+  const sprig=random(4481),flora=random(7839)
   const leafPalette=[0x688439,0x799a4b,0x5a7a3d,0x96a853,0x4f783f,0x87934c]
   const pickGreen=()=>leafPalette[Math.floor(sprig()*leafPalette.length)]
   function tuft(x:number,y:number,z:number,color:number,size:number){
     const a=r()*2*PI,b=size*(.65+r()*.7),dx=sin(a)*b,dz=cos(a)*b
-    const n=leaves.vertex(x,y-.13,z,color,.77)
-    leaves.vertex(x+dx*.42+dz*.26,y+.044,z+dz*.42-dx*.26,color,1.22)
-    leaves.vertex(x+dx,y+b*.58,z+dz,pickGreen(),1.51)
-    leaves.vertex(x+dx*.42-dz*.26,y+.038,z+dz*.42+dx*.26,color,1.05)
-    leaves.indices.push(n,n+1,n+2,n,n+2,n+3)
+    // A folded leaf with a raised midrib, darker underside and yellow-green tip.
+    const n=leaves.vertex(x,y-.13,z,color,.55)
+    leaves.vertex(x+dx*.42+dz*.22,y+.044,z+dz*.42-dx*.22,color,1.08)
+    leaves.vertex(x+dx,y+b*.55,z+dz,pickGreen(),1.43)
+    leaves.vertex(x+dx*.42-dz*.19,y+.038,z+dz*.42+dx*.19,color,.95)
+    leaves.vertex(x+dx*.48,y+.082,z+dz*.48,color,1.49)
+    leaves.indices.push(n,n+1,n+4,n+4,n+1,n+2,n+4,n+2,n+3,n,n+4,n+3)
   }
-  // Each flower head contains a loose whorl of smaller, differently tilted
-  // blossoms. A light centre and a darker perimeter keep them legible at dusk.
+  // Connect each cluster to the mound and each bloom to a common receptacle.
+  // Petals share their notched rim so there are no detached flower triangles.
   function bloom(x:number,y:number,z:number,tone:number){
-    const radius=.101+r()*.091
-    const phase=2*PI*sprig(),count=3+Math.floor(2*sprig())
+    const radius=.101+r()*.091,phase=2*PI*flora()
+    const stem=leaves.vertex(x-.009,-.11,z,0x355426,.54)
+    leaves.vertex(x+.009,-.11,z+.003,0x507333,.78)
+    leaves.vertex(x+.013,y,z,0x729142,1.05)
+    leaves.vertex(x-.013,y,z,0x507733,.94)
+    leaves.indices.push(stem,stem+1,stem+2,stem,stem+2,stem+3)
+    const count=2+Math.floor(2*flora())
     for(let k=0;k<count;k++){
       const a=k*2.4+phase,d=radius*Math.sqrt(k/count)
-      const xx=x+sin(a)*d,yy=y+radius*.65-d*.52,zz=z+cos(a)*d
-      const scale=radius*(.34+sprig()*.29)
-      const n=leaves.vertex(xx,yy,zz,0xffde76)
-      for(let i=0;i<5;i++){
-        const u=i*PI*.4+a,dx=cos(u)*scale,dz=sin(u)*scale
-        const rise=scale*(.35+.38*sprig())
-        const m=leaves.vertex(xx+dx+dz*.52,yy+rise,zz+dz-dx*.52,tone,1.16)
-        leaves.vertex(xx+dx-dz*.52,yy+rise*.5,zz+dz+dx*.52,tone,1.41)
-        leaves.indices.push(n,m+1,m)
+      const xx=x+sin(a)*d,yy=y+radius*.49-d*.34,zz=z+cos(a)*d
+      const scale=radius*(.42+flora()*.22)
+      const n=leaves.vertex(xx,yy,zz,0xffcd4a,1.55)
+      leaves.indices.push(stem+2,n,stem+3)
+      const tilt=flora()*.48-.24
+      for(let i=0;i<10;i++){
+        const u=i*PI/5+a,dx=cos(u)*scale,dz=sin(u)*scale
+        const reach=i%2?.48:.94+.22*flora()
+        const rise=scale*(.19+.29*flora())+dx*tilt
+        leaves.vertex(xx+dx*reach,yy+rise*reach,zz+dz*reach,tone,i%2?.87:1.35+.24*flora())
+        leaves.indices.push(n,n+1+((i+1)%10),n+1+i)
       }
     }
   }
@@ -131,8 +143,8 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
     const angle=2*PI*sprig(),tone=sprig()<.72?pickGreen():base
     const peak=leaves.vertex(x+size*(sprig()-.5)*.62,y+size*(.81+.3*sprig()),z,tone,1.56)
     const rim:number[]=[]
-    for(let j=0;j<5;j++){
-      const a=angle+2*PI*j/5,dx=sin(a)*size,dz=cos(a)*size
+    for(let j=0;j<4;j++){
+      const a=angle+2*PI*j/4,dx=sin(a)*size,dz=cos(a)*size
       const scale=.75+.5*sprig()
       rim.push(leaves.vertex(x+dx*scale,y+size*(.11+.65*sprig()),z+dz*scale,
         sprig()<.32?pickGreen():tone,.91+sprig()*.63))
@@ -146,8 +158,8 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
         leaves.indices.push(n,n+1,n+2,n,n+2,n+3)
       }
     }
-    for(let j=0;j<5;j++){
-      const a=rim[j],b=rim[(j+1)%5]
+    for(let j=0;j<4;j++){
+      const a=rim[j],b=rim[(j+1)%4]
       leaves.indices.push(peak,a,b,a,a+1,b,b,a+1,b+1)
     }
   }
@@ -163,7 +175,10 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
       const available=clearance(x,z).gap-.31
       const w=Math.max(.025,Math.min(available,width*.5*taper*(.96+.12*cos(phase+t*15))))
       const h=height*taper*(.92+.09*sin(phase+t*11)+.07*cos(t*35)+.08*r())*Math.min(1,w/.26)
-      const row:Section=[[-w*.73,-.105,.78]]
+      // Keep all generated detail inside the planting strip, including the
+      // cantilever of the crown. The collision and walkway samples stay fixed.
+      const first=leaves.positions.length
+      const row:Section=[[-w*.73,-.118,.53]]
       for(let j=-3;j<=3;j++){
         const a=j/3,edge=Math.sqrt(1-a*a*.91)
         const top=h*(.2+.8*edge)+.053*r()-.04
@@ -171,7 +186,7 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
         const mound=top*(.67+.11*sin(t*76+j*1.8)+.14*sprig())
         row.push([off*.77,mound,(.89+.81*edge)*(.73+r()*.56)])
         if(h<.075)continue
-        const along=(sprig()-.5)*.26,dx=off*.91
+        const along=(sprig()-.5)*.18,dx=off*.76
         const xx=x+nx*dx+nz*along,zz=z+nz*dx-nx*along
         const size=Math.min(w*.47,.49,h*.66)*(.77+.45*sprig())
         if(j%2===0&&h>.13)crown(xx,mound,zz,size,color)
@@ -179,10 +194,18 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
         if(flowers&&Math.abs(j)<3&&sin(phase+t*33)>.07&&r()<.31){
           const y=mound+(j%2===0?size*.83:.073)
           bloom(xx,y,zz,flowers)
-          bloom(xx+.09,y+.037,zz-.105,flowers)
+          bloom(xx+.074,y+.022,zz-.064,flowers)
         }
       }
-      row.push([w*.73,-.105,.78])
+      const reach=Math.max(.032,Math.min(w*1.08+.078,available+.085))
+      for(let k=first;k<leaves.positions.length;k+=3){
+        const dx=leaves.positions[k]-x,dz=leaves.positions[k+2]-z
+        if(dx*dx+dz*dz<=reach*reach)continue
+        const gain=reach/Math.sqrt(dx*dx+dz*dz)
+        leaves.positions[k]=x+dx*gain
+        leaves.positions[k+2]=z+dz*gain
+      }
+      row.push([w*.73,-.118,.53])
       profile.set(p,row)
       if(h>.39&&run++%4===0)solid(x,z,w*1.56,w*1.56,h+.07)
     }
@@ -245,6 +268,24 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
   }
   const paving=fx.prepare(new T.MeshLambertMaterial({map:surface('paving',1),vertexColors:true,side:T.DoubleSide}))
   const foliage=fx.prepare(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x19250e}),0,'hedge')
+  // Break up the broad facets of shrubs at walking distance. Use the existing
+  // noise function and mask by pigment to leave timber seats and petals intact.
+  const compile=foliage.onBeforeCompile.bind(foliage),key=foliage.customProgramCacheKey()
+  foliage.customProgramCacheKey=()=>key+'-garden'
+  foliage.onBeforeCompile=(shader,renderer)=>{
+    compile(shader,renderer)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      {
+        float foliageDetail=(1.-smoothstep(4.,20.,length(vViewPosition)))*
+            smoothstep(.013,.072,diffuseColor.g-diffuseColor.r);
+        if(foliageDetail>.001){
+          vec2 leafUV=vCampus.xz+vec2(-.76,.57)*vCampus.y;
+          float mottling=breeze(leafUV*16.)+.46*breeze(leafUV*37.);
+          diffuseColor.rgb*=1.+foliageDetail*.42*mottling;
+        }
+      }
+    `)
+  }
   const targets=[stone.mesh(paving,'花园步道',false),leaves.mesh(foliage,'花境、灌木与座椅',true)]
   world.add(...targets)
   return {targets,ground}

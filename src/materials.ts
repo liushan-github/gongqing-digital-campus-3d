@@ -1,3 +1,4 @@
+import {terrainTexture,waterField} from './groundwater'
 import {botanicalLight} from './botany'
 import {analysisComposite} from './analytics'
 import {finishLight,finishRoughness,wallUV} from './finish'
@@ -29,6 +30,7 @@ uniform vec2 trackCentre;
 uniform sampler2D analysisField;
 uniform mat4 mirrorVP;
 uniform sampler2D mirrorMap;
+${waterField}
 float hash21(vec2 uv){
   vec3 h=fract(vec3(uv.xyx)*.1031);
   h+=dot(h,h.yzx+33.33);
@@ -121,7 +123,7 @@ const lighting=`
     // ripples weaken with the thickness of the ice.
     float bank=min(min(-61.-wp.x,wp.x+255.),min(wp.z+20.5,152.5-wp.z));
     float veins=breeze(wp.xz*.118)+.54*breeze(wp.xz*.41);
-    float frozen=smoothstep(-.054,.046,ice-.05-.94*bank/86.+veins*.136)*smoothstep(.0,.08,ice);
+    float frozen=max(smoothstep(.82,.90,ice),smoothstep(-.054,.046,ice-.05-.94*bank/86.+veins*.136)*smoothstep(.0,.08,ice));
     vec2 uv=coord.xy/coord.w*.5+.5+vec2(.006*sweep,.023*ripple)*(1.-frozen)*(.86+.48*rain);
     vec3 reflected=texture2D(mirrorMap,clamp(uv,.002,.998)).rgb;
     float fresnel=pow(1.-max(V.y,0.),3.);
@@ -136,6 +138,9 @@ const lighting=`
       float crack=texture2D(iceMap,pIce).r*(.75+.38*abs(veins));
       vec3 sheet=mix(vec3(.085,.218,.32),vec3(.53,.76,.87),clamp(.33+veins*.74+snowCover*.51,0.,1.));
       sheet+=vec3(.41,.51,.56)*(crack+.048*breeze(wp.xz*7.));
+      vec2 stamp=(wp.xz-trackCentre)*vec2(.0625,-.0625)+.5;
+      if(max(abs(stamp.x-.5),abs(stamp.y-.5))<.498)
+        sheet*=1.-.58*snowCover*texture2D(soleMap,stamp).a;
       outgoingLight=mix(outgoingLight,sheet*(.075+.84*daylight)+reflected*.21,frozen);
     }
     }
@@ -146,6 +151,8 @@ export function makeFX(){
   const u={analysisField:{value:null as T.Texture|null},analysisFocus:{value:-1},
     sunDir:{value:new T.Vector3()},daylight:{value:1},lampStrength:{value:0},sunset:{value:0},
     ice:{value:0},puddles:{value:0},rain:{value:0},flakes:{value:0},
+    gradeMap:{value:terrainTexture()},lastImpact:{value:-5},
+    waveMap:{value:null as T.Texture|null},waveCentre:{value:new T.Vector2()},
     soleMap:{value:null as T.Texture|null},iceMap:{value:null as T.Texture|null},trackCentre:{value:new T.Vector2()},
     wetness:{value:0},snowCover:{value:0},clouds:{value:0},wind:{value:.3},
     clockSec:{value:0},age:{value:9},hit:{value:new T.Vector3()},home:{value:1},

@@ -144,9 +144,28 @@ export function buildStreet(world:T.Scene,fx:Effects,solid:Solid){
     for(let i=0;i<3;i++)box(i%2?'#a46740':'#ba8056',0,.581+i*.123,-.219-i*.018,1.86,.103,.044,-.15)
     solid(x,z,.68,1.86,.95)
   }
-  for(const z of [38,67,97,128])bench(-56.52,z,-1,true)
+  for(const z of [40.7,68.5,95.5,128])bench(-56.52,z,-1,true)
   for(const z of [77,109,141,157])bench(-10.58,z,1)
   for(const z of [61,93,125,157])bench(10.58,z,-1)
+  // Covered lakeside walk, joined into the existing furniture batch.
+  origin(-58,0,82)
+  for(const s of [-1,1]){
+    box('#784632',s*2,3.04,0,.23,.3,110)
+    box('#b16e46',s*2,2.86,0,.17,.07,110)
+    box('#38464c',s*1.27,3.5,0,2.64,.115,110,0,0,-s*.235)
+    box('#283742',s*2.52,3.16,0,.16,.15,110)
+    for(let i=0;i<=20;i++){
+      const z=5.4*i-54
+      box('#83503d',s*2,1.52,z,.205,3.04,.205)
+      box('#84817b',s*2,.23,z,.34,.45,.34)
+      box('#ae724c',s*2,2.8,z,.32,.22,.45)
+      box('#9a6343',s*1.7,2.62,z,.13,.96,.13,0,0,s*.74)
+      solid(-58+s*2,82+z,.34,.34,3.19)
+      if(s===1)box('#87543d',0,3,z,4.97,.185,.2)
+    }
+    for(let i=0;i<=200;i++)box('#91614a',s*1.26,3.38,-54.8+i*.548,2.55,.11,.078,0,0,-s*.235)
+  }
+  box('#324952',0,3.86,0,.25,.19,110)
   const directions=[['行政大楼','Administration','↑'],['图书馆','Library','↑'],['篮球场','Basketball Courts','←'],
     ['第一教学楼','Teaching Building','→'],['校内停车场','Parking','P'],['实验楼','Laboratories','→']]
   const atlas=paint(1024,256*directions.length,c=>{

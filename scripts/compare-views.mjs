@@ -1,10 +1,11 @@
 import {execFileSync,spawnSync} from 'node:child_process'
 import sharp from 'sharp'
 import {readFileSync,writeFileSync} from 'node:fs'
-const old='e59df564d82f44a71b670ea92e8e02093fde4c21'
+const old='d752c4c5258a3b39d5cd17ddacecebdc0fd50e94'
 const scenes=[
   ['路面积水','third','weather-rain','晴天','降雨积水'],
   ['雨转雪','weather-rain','weather-snow','雨中倒影','积雪结冰'],
+  ['落地反馈','water-landing','snow-landing','水花与涟漪','雪花与脚印'],
   ['湖面消融','frozen-lake','thaw','冰封湖面','晴后消融'],
   ['昼夜','third','night','下午','夜间亮灯']
 ]

@@ -34,7 +34,7 @@ try{
  await shot('characters-run')
  await press('跳跃',1,3)
  await press('挥手',1,4)
- await press('伸展',1,5)
+ assert.deepEqual(await page.locator('#motion button').allTextContents(),['待机','步行','跑步','跳跃','挥手','暂停'])
  await press('待机',1,0)
  await page.setViewportSize({width:390,height:844})
  assert.equal(await page.locator('canvas').evaluate(n=>n.clientWidth),390)

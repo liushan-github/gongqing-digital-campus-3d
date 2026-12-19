@@ -110,7 +110,10 @@
         "proceduralActions": [
           "jump",
           "wave",
-          "stretch"
+          "lesson",
+          "rest",
+          "read",
+          "clap"
         ]
       },
       "highResolution": {
@@ -231,7 +234,10 @@
         "proceduralActions": [
           "jump",
           "wave",
-          "stretch"
+          "lesson",
+          "rest",
+          "read",
+          "clap"
         ]
       },
       "highResolution": {

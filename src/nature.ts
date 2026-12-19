@@ -1,5 +1,6 @@
 import {skyFragment,skyPaint} from './weather'
 import * as T from 'three'
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {loadGLB} from './walker'
 import maple from '../model/environment/sugar-maple-lod2.glb?url'
 import ginkgo from '../model/environment/ginkgo-tree-lod2.glb?url'
@@ -50,6 +51,17 @@ export function horizon(fx:Effects){
   }
   return group
 }
+// Split the longest span in half. Clusters stay compact along roads and
+// around the lake. Three independently culls them for eye, sun and reflection.
+function clusters(trees:number[][]):number[][][]{
+  const x=trees.map(t=>t[0]),z=trees.map(t=>t[1])
+  const dx=Math.max(...x)-Math.min(...x),dz=Math.max(...z)-Math.min(...z)
+  if(Math.max(dx,dz)<=158||trees.length<4)return [trees]
+  const axis=dx>dz?0:1
+  const row=axis===0?x:z
+  const mid=(Math.max(...row)+Math.min(...row))*.5
+  return [...clusters(trees.filter(t=>t[axis]<mid)),...clusters(trees.filter(t=>t[axis]>=mid))]
+}
 export async function avenue(renderer:T.WebGLRenderer,fx:Effects,trees:number[][]){
   const group=new T.Group()
   group.name='行道树和庭院树'
@@ -67,17 +79,21 @@ async function species(renderer:T.WebGLRenderer,fx:Effects,path:string,trees:num
   const group=new T.Group(),p=new T.Object3D(),tx=new T.Matrix4(),tone=new T.Color()
   const anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),4)
   // Use a single transform per tree, including its bark and leaf submeshes.
-  const instances=trees.map(([x,z,h,angle])=>{
+  const batches=clusters(trees).map(rows=>rows.map(([x,z,h,angle])=>{
     const seed=Math.sin(x*8.81+z*19.56+angle*3.11)
     const crown=Math.cos(3.71*angle+z*.79)
     const warmth=Math.sin(x*.35+z*.31)*.61+seed*.39
     const scale=h/height
-    p.position.set(x,-.10-bounds.min.y*scale,z)
+    // The scan includes 20 cm of below-ground trunk. Sink the root ring
+    // through the lawn and keep its flared base visible at pavement level.
+    p.position.set(x,-.10,z)
     p.rotation.y=angle
     p.scale.set((1.047+.107*crown)*scale,scale,(1.08+.13*seed)*scale)
     p.updateMatrix()
     return {matrix:p.matrix.clone(),seed,warmth}
-  })
+  }))
+  const bark:T.BufferGeometry[]=[]
+  let wood:T.MeshStandardMaterial|undefined
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     const src=o.material as T.MeshStandardMaterial
@@ -85,36 +101,51 @@ async function species(renderer:T.WebGLRenderer,fx:Effects,path:string,trees:num
       src.dispose()
       return
     }
-    const leaf=src.alphaTest>0
+    if(src.alphaTest>0){plant(o.geometry,src,o.matrixWorld,true);return}
+    // Both woody parts share UVs and bark material. Decode the quantised
+    // positions before baking node transforms, preserving colours and wind.
+    const geometry=o.geometry as T.BufferGeometry
+    const attr=geometry.getAttribute('position')
+    const xyz=new T.Float32BufferAttribute(new Float32Array(attr.count*3),3)
+    for(let i=0;i<attr.count;i++)xyz.setXYZ(i,attr.getX(i),attr.getY(i),attr.getZ(i))
+    geometry.setAttribute('position',xyz)
+    bark.push(geometry.applyMatrix4(o.matrixWorld))
+    wood=src
+  })
+  if(wood)plant(mergeGeometries(bark),wood,new T.Matrix4(),false)
+  return group
+
+  function plant(geometry:T.BufferGeometry,src:T.MeshStandardMaterial,node:T.Matrix4,leaf:boolean){
     for(const map of [src.map,src.normalMap])if(map)map.anisotropy=anisotropy
     const options={
       map:src.map,normalMap:src.normalMap,side:src.side,
-      vertexColors:!!o.geometry.getAttribute('color'),
-      normalScale:src.normalScale.clone().multiplyScalar(leaf ? .64 : index===0 ? 1.78 : .81)
+      vertexColors:!!geometry.getAttribute('color'),
+      normalScale:src.normalScale.clone().multiplyScalar(leaf ? .72 : index===0 ? 1.52 : .9)
     }
     const mat=leaf
       ?fx.prepare(new T.MeshLambertMaterial({...options,alphaTest:.30,alphaToCoverage:true}),0,'foliage')
       :fx.prepare(new T.MeshStandardMaterial({...options,roughness:.92,metalness:0,envMapIntensity:.44}))
     plantMotion(mat,fx,leaf?'leaf':'bark')
-    const mesh=new T.InstancedMesh(o.geometry,mat,instances.length)
-    mesh.name=['悬铃木','银杏','糖枫'][index]+' / '+o.name
-    mesh.castShadow=true;mesh.receiveShadow=true
-    instances.forEach(({matrix,seed,warmth},i)=>{
-      // Cool, olive and warm crowns share a texture, retaining its local veins
-      // and the original occlusion channel instead of using flat tinting.
-      if(!leaf){
-        const value=(index===0 ? .44 : .89)+.086*seed
-        tone.setRGB(value*.99,value*.96,value*.93)
-      }else if(index===1){
-        tone.setRGB(.64+warmth*.26,.86+.12*seed,.99-.14*warmth)
-      }else{
-        tone.setRGB(1.04+warmth*.35,1.15+.16*seed,1.49-.40*warmth)
-      }
-      mesh.setColorAt(i,tone)
-      mesh.setMatrixAt(i,tx.multiplyMatrices(matrix,o.matrixWorld))
+    batches.forEach((instances,cell)=>{
+      const mesh=new T.InstancedMesh(geometry,mat,instances.length)
+      mesh.name=['悬铃木','银杏','糖枫'][index]+' / '+(leaf?'树冠':'树干')+' / '+cell
+      mesh.castShadow=true;mesh.receiveShadow=true
+      instances.forEach(({matrix,seed,warmth},i)=>{
+        if(!leaf){
+          const value=(index===0 ? .44 : .89)+.086*seed
+          tone.setRGB(value*.99,value*.96,value*.93)
+        }else if(index===1){
+          tone.setRGB(.64+warmth*.26,.86+.12*seed,.99-.14*warmth)
+        }else{
+          tone.setRGB(1.04+warmth*.35,1.15+.16*seed,1.49-.40*warmth)
+        }
+        mesh.setColorAt(i,tone)
+        mesh.setMatrixAt(i,tx.multiplyMatrices(matrix,node))
+      })
+      mesh.computeBoundingSphere()
+      mesh.boundingSphere!.radius+=.3 // wind at the crown
+      group.add(mesh)
     })
-    group.add(mesh)
     src.dispose()
-  })
-  return group
+  }
 }

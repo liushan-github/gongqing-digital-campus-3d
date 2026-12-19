@@ -44,8 +44,39 @@ export async function loadWalker(renderer:T.WebGLRenderer,student:Student){
   scene.scale.multiplyScalar(scale)
   scene.position.y-=bounds.min.y*scale
   body.add(scene)
+  // Index the original skinned sleeves and fingers once. The first-person
+  // camera can then see the grip without drawing the inside of the head.
+  const full=skins.map(s=>s.geometry)
+  const hands:T.BufferGeometry[]=[]
+  function handsOnly(enabled:boolean){
+    for(const [i,skin] of skins.entries()){
+      if(!enabled){skin.geometry=full[i];continue}
+      if(!hands[i]){
+        const source=full[i],index=source.index!
+        const {skinIndex,skinWeight}=source.attributes
+        const arm=skin.skeleton.bones.map(b=>/(Left|Right)(ForeArm|Hand)/.test(b.name))
+        const keep=new Uint8Array(skinIndex.count)
+        for(let j=0;j<keep.length;j++){
+          let weight=0
+          for(let a=0;a<4;a++)if(arm[skinIndex.getComponent(j,a)])weight+=skinWeight.getComponent(j,a)
+          keep[j]=Number(weight>.32)
+        }
+        const indices:number[]=[]
+        for(let j=0;j<index.count;j+=3){
+          const a=index.getX(j),b=index.getX(j+1),c=index.getX(j+2)
+          if(keep[a]&&keep[b]&&keep[c])indices.push(a,b,c)
+        }
+        const g=new T.BufferGeometry()
+        for(const [key,value] of Object.entries(source.attributes))g.setAttribute(key,value)
+        hands[i]=g.setIndex(indices)
+      }
+      skin.geometry=hands[i]
+    }
+  }
   function dispose(){
+    handsOnly(false)
+    hands.forEach(g=>g.dispose())
     for(const skin of skins)skin.skeleton.dispose()
   }
-  return {body,...motion,dispose,tris,bones}
+  return {body,...motion,handsOnly,dispose,tris,bones}
 }

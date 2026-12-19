@@ -1,4 +1,7 @@
-import {fractureMap,snowTracks} from './tracks'
+import {studySpaces} from './indoors'
+import type {Study,Room} from './lessons'
+import {fractureMap} from './tracks'
+import {footfalls,traction} from './footfalls'
 import * as T from 'three'
 import {illuminate,precipitation,type Climate} from './weather'
 import {analytics} from './analytics'
@@ -13,7 +16,7 @@ import {irradiance,reservoir,walkerShadow} from './lighting'
 import {createPrecipitationState} from './precipitationState'
 import {loadWalker,speeds,type Student,type StudentAction} from './walker'
 
-export type View={climate:Climate,student:Student,onShown:(id:Student)=>void,layer:Layer,active?:Site,focus:(site?:Site)=>void,mode:Mode,holo:boolean,paused:boolean,labels:boolean}
+export type View={study:Study,onNear:(zone:string)=>void,onInteract:(zone:string)=>void,onActor:()=>void,climate:Climate,student:Student,onShown:(id:Student)=>void,layer:Layer,active?:Site,focus:(site?:Site)=>void,mode:Mode,holo:boolean,paused:boolean,labels:boolean}
 const {sin,cos,atan2,PI}=Math
 const clamp=T.MathUtils.clamp
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -51,9 +54,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   fill.position.set(0,3,6)
   world.add(fill,fill.target)
   const fx=makeFX(),u=fx.u
-  const tracks=snowTracks(),fractures=fractureMap()
-  u.soleMap.value=tracks.map
-  u.trackCentre.value=tracks.centre
+  const fractures=fractureMap()
   u.iceMap.value=fractures
   const sky=skyDome(fx)
   world.add(sky)
@@ -61,6 +62,9 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   const campus=buildCampus(world,fx)
   const meadow=createMeadow(world,fx,campus)
   const dataLayers=analytics(world,fx)
+  el.dataset.powerBlocks=String(dataLayers.buildingCount)
+  el.dataset.powerBranches=String(dataLayers.branchCount)
+  const contact=footfalls(world,fx,campus.terrain,el),slide=traction()
   const relight=illuminate(world,sun,skyLight,renderer,fx)
   const precipitationMode=precipitation(world,fx)
   const deposits=createPrecipitationState()
@@ -104,6 +108,12 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   const socket=new T.Group(),visitors=new Map<Student,Walker>()
   const loading=new Set<Student>(),failed=new Set<Student>()
   world.add(socket)
+  const interior=studySpaces(socket,shadow,world)
+  let room:Room|null=null,sitting=-1,nearby=''
+  const stood=new T.Vector3(),savedLook=new T.Vector2()
+  function proximity(zone:string){
+    if(zone!==nearby){nearby=zone;state().onNear(zone);el.dataset.nearby=zone}
+  }
   let current:Student|undefined,published:Student|undefined
   function decode(id:Student){
     if(closed||visitors.has(id)||loading.has(id)||failed.has(id))return
@@ -111,6 +121,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     loadWalker(renderer,id).then(w=>{
       if(closed){w.dispose();release(w.body);return}
       w.body.traverse(part=>part.layers.enable(6))
+      if(id==='male')interior.teacher(w.body)
       visitors.set(id,w)
       dirty=true
     }).catch(e=>{
@@ -119,7 +130,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   }
   let pendingAction:StudentAction|undefined
   function perform(id:StudentAction){
-    if(!['first','third'].includes(state().mode))return
+    if(sitting>=0||!['first','third'].includes(state().mode))return
     if(state().mode==='first'&&id!=='jump')return
     if(walker&&current===state().student)walker.action(id)
     else pendingAction=id
@@ -168,6 +179,9 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   }
   function reset(){
     state().focus(undefined);prev=undefined;home()
+    slide.reset();contact.reset()
+    if(sitting>=0)return
+    if(room){player.set(0,0,6.4);heading=PI;facing=0;pitch=.023;portrait=false;return}
     player.set(-2.4,.09,95);heading=PI;pitch=.105;facing=.025;follow=4.6;portrait=false
     if(mode==='fly'){player.set(28,80,193);pitch=-.43;facing=-.13}
   }
@@ -175,9 +189,24 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   function teleport(id:string){
     // A tour mode change can be waiting for the next animation frame.
     if(state().mode!==mode){destination=id;return}
+    slide.reset();contact.reset()
+    if(id==='ice'){
+      if(mode==='fly'||u.ice.value<.90)return
+      if(campus.terrain(player.x,player.z).map==='water')return shore()
+      player.set(-112,.02,91);facing=.28;pitch=.13;heading=PI-facing;portrait=false
+      return
+    }
+    if(id==='gallery'){
+      shore();player.z=68.5;facing=Math.PI/2;heading=Math.PI/2
+      return
+    }
     const [x,z]=entrances[id]
     player.set(x,mode==='fly'?24:.12,z)
     heading=PI;pitch=mode==='fly'?-.55:({admin:.197,hall:.21,library:.208,dorm:.19,lab:.17}[id]??.044);facing=0;dirty=true;portrait=false
+  }
+  function shore(){
+    player.set(-58,.04,66);heading=-PI/2;facing=-PI/2;pitch=.105;portrait=false
+    slide.reset();contact.reset()
   }
   function zoom(scale:number){
     if(mode==='orbit')desired=clamp(desired/scale,44,state().layer==='overview'?504:820)
@@ -218,6 +247,22 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     const rect=canvas.getBoundingClientRect()
     pointer.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
     ray.setFromCamera(pointer,camera)
+    if(mode==='third'&&walker){
+      // Keep the selection shape close to the silhouette so that a shelf
+      // visible just over the shoulder still receives the click.
+      const top=(current==='male'?1.78:1.66)-(sitting>=0?.4:0)+walker.lift()
+      const head=player.clone(),neck=player.clone(),feet=player.clone()
+      head.y+=top-.135;neck.y+=top-.39;feet.y+=sitting>=0?.52:.14+walker.lift()
+      if(ray.ray.distanceSqToSegment(neck,head)<.16**2||ray.ray.distanceSqToSegment(feet,neck)<.236**2){
+        state().onActor();return
+      }
+    }
+    if((mode==='third'||mode==='first')&&sitting<0){
+      const zone=interior.pick(ray.ray)
+      if(zone){state().onInteract(zone);return}
+      if(room)return
+    }
+    if(room||sitting>=0)return
     const hit=ray.intersectObjects(campus.targets,false)[0]
     if(hit){
       pulse(hit.point)
@@ -227,58 +272,65 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   function wheel(e:WheelEvent){e.preventDefault();zoom(Math.exp(-clamp(e.deltaY,-200,200)*.0018))}
   function key(e:KeyboardEvent){
     if(e.type==='keydown'&&(e.defaultPrevented||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement))return
+    if(mode!=='fly'&&e.code==='KeyE')return
     if(mode==='orbit'||e.altKey||e.ctrlKey||e.metaKey)return
     if(!/^(Key[WASDEQ]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code))return
     e.preventDefault()
     if(e.type==='keydown')keys.add(e.code);else keys.delete(e.code)
     dirty=true
   }
-  function blur(){keys.clear();drag.clear();dirty=true}
-  let stride=0,stamp=0
+  function blur(){keys.clear();drag.clear();slide.reset();dirty=true}
   function walk(dt:number){
     const held=(...codes:string[])=>Number(codes.some(c=>keys.has(c)))
     const forward=held('KeyW','ArrowUp')-held('KeyS','ArrowDown'),right=held('KeyD')-held('KeyA')
     facing+=(held('ArrowRight')-held('ArrowLeft'))*dt*1.85
     const flying=mode==='fly',sprint=!!held('ShiftLeft','ShiftRight')
     const rise=flying?held('KeyE')-held('KeyQ'):0
-    const dist=dt*(flying?(sprint?39:16):(sprint?speeds.run:speeds.walk))
+    const speed=flying?(sprint?39:16):(sprint?speeds.run:speeds.walk)
+    const frozen=!room&&u.ice.value>=.90
+    if(!room&&!flying&&!frozen&&campus.terrain(player.x,player.z).map==='water')shore()
     if(portrait&&(forward||right)){portrait=false;facing=heading-PI;pitch=.105}
-    motion.set(sin(facing)*forward+cos(facing)*right,rise,-cos(facing)*forward+sin(facing)*right).normalize().multiplyScalar(dist)
+    motion.set(sin(facing)*forward+cos(facing)*right,rise,-cos(facing)*forward+sin(facing)*right).normalize().multiplyScalar(speed)
     const old=player.clone()
-    const steps=Math.max(1,Math.ceil(dist/.28))
+    const gripLoss=flying||room||state().paused?0:contact.iceAt(player.x,player.z)
+    const {velocity,balance,lateral}=slide.advance(motion,gripLoss,dt,(walker?.lift()??0)>.001)
+    const steps=Math.max(1,Math.ceil(velocity.length()*dt/.19))
     for(let i=0;i<steps;i++){
-      const nextX=player.x+motion.x/steps,nextZ=player.z+motion.z/steps
-      if(campus.clear(nextX,player.z,player.y))player.x=nextX
-      if(campus.clear(player.x,nextZ,player.y))player.z=nextZ
+      const nextX=player.x+velocity.x*dt/steps,nextZ=player.z+velocity.z*dt/steps
+      const check=(x:number,z:number)=>room?interior.clear(x,z):flying?Math.abs(x)<=217&&z>=-255&&z<=222&&campus.cameraClear(x,z,player.y):campus.clear(x,z,player.y,frozen)
+      if(check(nextX,player.z))player.x=nextX
+      else velocity.x=0
+      if(check(player.x,nextZ))player.z=nextZ
+      else velocity.z=0
       if(flying){
-        const height=clamp(player.y+motion.y/steps,2,185)
-        if(campus.clear(player.x,player.z,height))player.y=height
+        const height=clamp(player.y+velocity.y*dt/steps,2,185)
+        if(campus.cameraClear(player.x,player.z,height))player.y=height
       }
     }
-    if(!flying)player.y=campus.ground(player.x,player.z)+.005
+    const ground=room?{h:0,map:room}:campus.terrain(player.x,player.z)
+    proximity(flying?'':interior.near(player))
+    if(!flying)player.y=ground.h+.005
+    el.dataset.surface=flying?'air':ground.map
+    el.dataset.skate=String(frozen&&!flying)
+    el.dataset.slip=balance.toFixed(3)
+    el.dataset.speed=velocity.length().toFixed(3)
     moving=Math.hypot(old.x-player.x,old.z-player.z)>.0001
     if(moving){
       portrait=false
-      const aimHeading=atan2(motion.x,motion.z)
+      const aimHeading=atan2(player.x-old.x,player.z-old.z)
       heading+=atan2(sin(aimHeading-heading),cos(aimHeading-heading))*(1-Math.exp(-dt*16))
     }
     if(!flying&&walker){
       const phase=walker.phase()
-      const gait=walker.step(moving,sprint,state().paused&&!moving&&!phase.action&&(phase.move??0)<.001?0:dt)
+      walker.balance(moving?balance:0,lateral)
+      const gait=walker.step(moving&&(forward!==0||right!==0),sprint,state().paused&&!moving&&!phase.action&&(phase.move??0)<.001?0:dt)
       el.dataset.motion=gait
       el.dataset.lift=walker.lift().toFixed(3)
       walker.body.position.copy(player)
       walker.body.rotation.y=heading
-      const stepLength=sprint?1.42:.69
-      if(moving&&u.snowCover.value>.025&&walker.lift()<.02){
-        stride+=Math.hypot(old.x-player.x,old.z-player.z)
-        if(stride>=stepLength){
-          stride%=stepLength
-          const offset=stamp%2?.11:-.11
-          tracks.stamp(player.x+offset*cos(heading),player.z-offset*sin(heading),heading,u.clockSec.value)
-          el.dataset.footsteps=String(++stamp)
-        }
-      }
+      // The boot compresses the loose top layer without moving the collision plane.
+      if(!room)walker.body.position.y-=.018*u.snowCover.value*(1-T.MathUtils.smoothstep(walker.lift(),0,.065))
+      if(!room)contact.step(walker,heading,velocity,moving,state().paused)
       shadow.position.set(player.x,player.y+.004,player.z)
     }
     if(mode!=='third')portrait=false
@@ -294,17 +346,83 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
         camera.position.y=player.y+(close?(current==='male'?1.62:1.52):1.41)
         targetDir.set(sin(facing),-.045,-cos(facing))
       }
-      const back=targetDir.clone().multiplyScalar(close?-1.18:portrait?-3.52:-follow)
+      const back=targetDir.clone().multiplyScalar(close?-1.18:portrait?-3.52:room?-2.26:-follow)
       back.y=portrait?.025:Math.max(-.92,back.y+1.15)
-      for(let i=1;i<=20;i++){
-        const next=camera.position.clone().addScaledVector(back,1/20)
-        if(!campus.clear(next.x,next.z,next.y))break
-        camera.position.copy(next)
+      // Probe a buffered line, including the near plane. Prefer the main
+      // angle. In tight corners try either shoulder before clipping the model.
+      const anchor=camera.position.clone(),candidate=new T.Vector3(),step=new T.Vector3()
+      const n=Math.max(8,Math.ceil(back.length()/.14))
+      let reach=0
+      for(const a of [0,.62,-.62,1.26,-1.26,1.93,-1.93,Math.PI]){
+        step.set(back.x*cos(a)+back.z*sin(a),back.y,back.z*cos(a)-back.x*sin(a)).divideScalar(n)
+        candidate.copy(anchor)
+        for(let i=1;i<=n;i++){
+          candidate.add(step)
+          if(!(room?interior.clear(candidate.x,candidate.z,candidate.y):campus.cameraClear(candidate.x,candidate.z,candidate.y)))break
+          if(i>reach){camera.position.copy(candidate);reach=i}
+        }
+        if(reach*step.length()>=(close?.89:1.62))break
       }
+      el.dataset.followClearance=camera.position.distanceTo(anchor).toFixed(3)
       const y=close?(current==='male'?1.573:1.46):portrait?1.13:1.25
       camera.lookAt(player.clone().add(new T.Vector3(0,y,0)).addScaledVector(targetDir,portrait?0:1.24))
-    }else camera.lookAt(camera.position.clone().add(targetDir))
+    }else {camera.fov=flying?57:room?58:64;camera.lookAt(camera.position.clone().add(targetDir))}
     dot.style.transform='translate('+(270+player.x)+'px,'+(290+player.z)+'px) rotate('+facing+'rad)'
+    el.dataset.player=player.toArray().map(n=>n.toFixed(3)).join(',')
+  }
+  let readingBefore=false
+  function seated(dt:number,s:Study){
+    const seat=interior.seat(sitting)!
+    player.set(seat.x,seat.y,seat.z)
+    moving=false;portrait=false
+    el.dataset.portrait='false';el.dataset.speed='0';el.dataset.slip='0'
+    if(walker){
+      walker.body.position.copy(player);walker.body.rotation.y=seat.angle
+      el.dataset.motion=walker.step(false,false,state().paused?0:dt)
+      el.dataset.lift='0.000'
+    }
+    shadow.position.set(player.x,player.y+.005,player.z)
+    const read=(room==='library'||s.outdoorReading)&&s.book>=0
+    if(read!==readingBefore){pitch=read?-.66:-.06;facing=PI-seat.angle;readingBefore=read}
+    if(mode==='first'){
+      camera.fov=room==='hall'?47:read?55:62
+      if(read&&walker){socket.visible=true;camera.near=.225}
+      camera.position.copy(player).y+=current==='female'?1.18:1.26
+      camera.lookAt(camera.position.clone().add(new T.Vector3(sin(facing),Math.tan(pitch),-cos(facing))))
+    }else{
+      const look=player.clone()
+      if(room==='hall'){
+        camera.fov=60
+        camera.position.set(player.x+.52,1.76,player.z+Math.min(2.12,7.65-player.z))
+        look.set(player.x*.33,1.13,-6.8)
+      }else if(room==='library'){
+        camera.fov=51
+        camera.position.set(player.x+(player.x>0?-1:1),1.68,player.z+1.08)
+        look.add(new T.Vector3(0,read?.94:1.12,-.34))
+      }else{
+        camera.fov=47
+        const a=facing-(PI-seat.angle)
+        const h=clamp(1.38-1.28*pitch,.92,2.46)
+        const radius=2.93
+        look.y+=.80
+        // Begin beyond the occupied seat and its collision margin. Select a
+        // clear neighbouring angle if a pillar blocks the preferred view.
+        let reach=0
+        camera.position.copy(look)
+        for(const offset of [0,.55,-.55,1.16,-1.16,Math.PI]){
+          const dx=sin(seat.angle)*radius*cos(.85+a+offset),dz=radius*sin(.85+a+offset)
+          for(let j=13;j<=28;j++){
+            const k=j/28,x=player.x+dx*k,z=player.z+dz*k,y=look.y+(h-look.y)*k
+            if(!campus.cameraClear(x,z,y))break
+            if(j>reach){camera.position.set(x,y,z);reach=j}
+          }
+          if(reach>=21)break
+        }
+        if(!reach)camera.position.set(player.x,2.24,player.z+.52)
+        el.dataset.followClearance=camera.position.distanceTo(look).toFixed(3)
+      }
+      camera.lookAt(look)
+    }
     el.dataset.player=player.toArray().map(n=>n.toFixed(3)).join(',')
   }
   const point=new T.Vector3()
@@ -335,6 +453,23 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   function lost(e:Event){e.preventDefault();cancelAnimationFrame(frame);onFailure()}
   canvas.addEventListener('webglcontextlost',lost,{signal})
   let lightingKey='',lastKey='',elapsed=0,frameCount=0
+  // Scale only the moving WebGL view. UI and stationary views stay native.
+  let renderScale=1,frameMean=.022,stillTime=0,travelTime=0
+  function budget(dt:number){
+    const travelling=mode!=='orbit'&&(moving||drag.size>0||keys.has('ArrowLeft')||keys.has('ArrowRight'))
+    stillTime=travelling?0:stillTime+dt
+    travelTime=travelling?travelTime+dt:0
+    if(travelling&&dt<.13)frameMean+=.075*(dt-frameMean)
+    let scale=renderScale
+    if(mode==='orbit'||stillTime>1.15)scale=1
+    else if(travelTime>.65&&frameMean>.034)scale=Math.min(scale,.85)
+    if(travelTime>1.9&&frameMean>.049)scale=.75
+    if(renderScale!==scale){
+      renderScale=scale
+      renderer.setSize(canvasW*scale,canvasH*scale,false)
+    }
+    el.dataset.resolution=String(renderScale)
+  }
   function animate(t:number){
     frame=requestAnimationFrame(animate)
     if(document.hidden||t-last<15||!loaded)return
@@ -344,13 +479,42 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     if(s.mode!==mode){
       const previous=mode;mode=s.mode;blur();prev=undefined
       if(portrait){facing=heading-PI;pitch=.105;portrait=false}
-      if(mode==='orbit')home()
+      if(mode==='orbit'){home();proximity('')}
       if(mode!=='third'){socket.visible=false;failed.clear()}
       if(previous==='orbit'||mode==='fly'||previous==='fly')reset()
       if(mode!=='orbit'){canvas.focus({preventScroll:true});camera.clearViewOffset();camera.aspect=16/9;camera.fov=mode==='fly'?57:64}
     }
+    const visit=s.study
+    camera.near=.14
+    if(interior.change(visit.room)){
+      const previous=room
+      room=visit.room;blur();contact.reset();sitting=-1;portrait=false
+      if(room)reset()
+      else if(previous&&mode!=='orbit')teleport(previous)
+      lightingKey='';renderer.shadowMap.needsUpdate=true
+      canvas.focus({preventScroll:true})
+    }
+    if(sitting!==visit.seat){
+      blur();contact.reset();portrait=false
+      if(visit.seat<0){
+        player.copy(stood);facing=savedLook.x;pitch=savedLook.y;heading=PI-facing
+      }else{
+        if(sitting<0){stood.copy(player);savedLook.set(facing,pitch)}
+        const seat=interior.seat(visit.seat)!
+        facing=room==='hall'?Math.atan2(-seat.x,seat.z+7.7):PI-seat.angle
+        readingBefore=false
+        pitch=room==='hall'?.07:room==='library'&&visit.book>=0?-.66:-.06
+        proximity('')
+      }
+      sitting=visit.seat
+    }
+    el.dataset.room=room??'outside';el.dataset.seated=String(sitting)
     if(destination){const arrival=destination;destination='';if(mode!=='orbit')teleport(arrival)}
-    if(mode==='third'||mode==='first')avatar(s.student)
+    if(mode==='third'||mode==='first'){
+      avatar(s.student)
+      walker?.handsOnly(mode==='first'&&sitting>=0&&visit.book>=0&&(room==='library'||visit.outdoorReading))
+      walker?.seat(sitting<0?null:visit.clap?'clap':(room==='library'||visit.outdoorReading)&&visit.book>=0?'read':room?'lesson':'rest',!room&&sitting>=0&&sitting<12?-.032:0)
+    }
     else pendingAction=undefined
     shadow.visible=mode==='third'&&!!walker
     const layerChange=s.layer!==prevLayer
@@ -366,12 +530,18 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
         if(mode==='orbit'){
           target.set(prev.x,prev.alt*.36,prev.z)
           desired=Math.max(91,prev.radius*2.99);tilt=prev.alt>3?.39:.73
+          if(s.layer==='energy'&&prev.alt>3){
+            desired=Math.max(desired,({hall:158,lab:155,dorm:117,admin:194,library:139,gate:100} as Record<string,number>)[prev.id]??0)
+            tilt=.32
+          }
           yaw=azimuth
         }
       }else if(mode==='orbit')home()
     }
     const {minutes,weather}=s.climate
     const climate=deposits.advance(s.paused?0:wallTime,s.climate)
+    u.wetness.value=climate.wetness;u.puddles.value=climate.puddles
+    u.snowCover.value=climate.snowCover;u.ice.value=climate.ice
     const keyStr=[s.layer,s.active?.id,s.paused,s.holo,s.labels,mode,minutes,weather].join('.')
     const k=reduced?1:1-Math.exp(-dt*7)
     const stable=Math.abs(angle-yaw)+Math.abs(tilt-elv)+Math.abs(desired-distance)+target.distanceTo(at)<.002
@@ -392,9 +562,16 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       camera.setViewOffset(1296,864,-312,-177,1920,1080)
       const offset=camera.position.distanceTo(eye)/70+at.distanceTo(aim)/60
       u.home.value=1-T.MathUtils.smoothstep(offset,.001,.65)
-    }else{walk(dt);u.home.value=0}
+    }else{
+      if(sitting>=0)seated(dt,visit)
+      else walk(dt)
+      u.home.value=0
+    }
+    budget(wallTime)
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     // Concentrate shadow texels around the walking path at eye level.
+    if(!room){
+    interior.update(u.clockSec.value,visit,player)
     const near=mode==='first'||mode==='third'
     const cx=near?Math.round(player.x/25)*25:0,cz=near?Math.round(player.z/25)*25:0
     const nextLight=[minutes,weather,s.holo,s.layer,near,cx,cz].join('.')
@@ -414,11 +591,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       const density=world.fog as T.FogExp2
       density.density*=Math.min(1,255/camera.position.y)
     }
-    u.wetness.value=climate.wetness
-    u.snowCover.value=climate.snowCover
-    tracks.update(u.clockSec.value,climate.snowCover)
-    u.ice.value=climate.ice
-    u.puddles.value=climate.puddles
+    contact.update(s.paused?0:dt)
     u.rain.value=Number(weather==='rain')
     u.flakes.value=Number(weather==='snow')
     for(const key of ['wetness','ice','puddles','snowCover','temperature'] as const)el.dataset[key]=climate[key].toFixed(3)
@@ -435,9 +608,10 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     dataLayers.update(s.layer,s.active,mode)
     world.background=s.holo?new T.Color('#04172b'):null
     sky.visible=!s.holo;sky.position.copy(camera.position)
-    fill.visible=mode==='third'
-    fill.intensity=portrait?.52+.5*u.daylight.value:.14+.18*(1.-u.daylight.value)
-    if(fill.visible){
+    // Keep the number of scene lights fixed. A visibility toggle here would
+    // recompile every lit material on the first switch to a walking camera.
+    fill.intensity=mode!=='third'?0:portrait?.52+.5*u.daylight.value:.14+.18*(1.-u.daylight.value)
+    if(mode==='third'){
       fill.position.copy(camera.position).add(new T.Vector3(1.15,.68,0))
       fill.target.position.copy(player).y+=1.45
     }
@@ -450,6 +624,18 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     renderer.shadowMap.needsUpdate=refreshSun
     water.refresh(camera)
     renderer.render(world,camera)
+    }else{
+      el.dataset.skate='false'
+      renderer.toneMappingExposure=1
+      shadow.material.opacity=.38
+      const roomScene=interior.update(u.clockSec.value,visit,player)!
+      renderer.render(roomScene,camera)
+    }
+    if(mode==='third'&&walker){
+      point.copy(player);point.y+=sitting>=0?.97:1.04+walker.lift();point.project(camera)
+      el.parentElement!.style.setProperty('--actor-x',Math.round((1+point.x)*960)+'px')
+      el.parentElement!.style.setProperty('--actor-y',Math.round((1-point.y)*540)+'px')
+    }
     publishAvatar(s)
     if(u.age.value<1.65)u.age.value+=dt
     el.dataset.ready='true';el.dataset.mode=mode;el.dataset.camera=camera.position.toArray().map(v=>v.toFixed(3)).join(',')
@@ -471,16 +657,18 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     }})
   }
   return {zoom,reset,select,teleport,perform,retry(id:Student){failed.delete(id);decode(id)},portrait(){
-      if(mode!=='third')return
+      if(mode!=='third'||sitting>=0)return
+      slide.reset()
       portrait=!portrait;facing=portrait?heading:heading-PI;pitch=portrait?0:.105;dirty=true
     },turn(){yaw+=PI/6;dirty=true},stop(){blur()},
     press(key:string,held:boolean){if(held)keys.add(key);else keys.delete(key);dirty=true},
     destroy(){
       closed=true;cancelAnimationFrame(frame);bindings.abort()
+      interior.dispose()
       socket.clear()
       for(const v of visitors.values()){v.dispose();release(v.body)}
       visitors.clear()
-      tracks.map.dispose();fractures.dispose();dataLayers.dispose();release(world);water.dispose();actorShadow.dispose();u.lightAtlas.value?.dispose();world.environment?.dispose();sun.shadow.dispose();renderer.dispose();canvas.remove()
+      contact.dispose();fractures.dispose();dataLayers.dispose();release(world);water.dispose();actorShadow.dispose();u.lightAtlas.value?.dispose();world.environment?.dispose();sun.shadow.dispose();renderer.dispose();canvas.remove()
     }}
 }
 

@@ -51,6 +51,7 @@ export function reservoir(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,fx:E
   const vp=fx.u.mirrorVP.value,mirror=new T.PerspectiveCamera()
   const frustum=new T.Frustum(),view=new T.Matrix4(),old=new T.Matrix4().multiplyScalar(0)
   const lake=new T.Box3(new T.Vector3(-255,0,-20.5),new T.Vector3(-61,.02,152.5))
+  let lastMirror=-10
   const dir=new T.Vector3()
   const hide=scene.children.filter(o=>o.name.startsWith('floor:')||o.name.startsWith('lamp:')||o.name.startsWith('weather:')||
     o instanceof T.Mesh&&/^(road|paving)-diffuse$/.test(o.material.map?.name))
@@ -58,7 +59,13 @@ export function reservoir(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,fx:E
   function refresh(camera:T.PerspectiveCamera){
     if(fx.u.hologram.value>.96)return
     view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-    if((old.equals(view)&&fx.u.wetness.value<.03)||fx.u.wetness.value<.001&&fx.u.ice.value<.001&&!frustum.setFromProjectionMatrix(view).intersectsBox(lake))return
+    const wet=fx.u.wetness.value>.001||fx.u.ice.value>.001
+    if(!wet&&!frustum.setFromProjectionMatrix(view).intersectsBox(lake))return
+    // The surface waves remain live in the main pass. A stationary reflection
+    // only needs refreshes for moving actors, wind and the cloud layer.
+    const now=fx.u.clockSec.value
+    if(old.equals(view)&&(!wet||now-lastMirror<(fx.u.avatar.value>.5?.066:.18)))return
+    lastMirror=now
     old.copy(view)
     mirror.position.copy(camera.position);mirror.position.y=.03-mirror.position.y
     camera.getWorldDirection(dir);dir.y*=-1

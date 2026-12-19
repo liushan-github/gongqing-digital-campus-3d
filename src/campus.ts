@@ -1,8 +1,10 @@
+import {campusCollision} from './collision'
 import * as T from 'three'
 import {buildStreet} from './street'
 import {buildGarden} from './garden'
 import {type Effects} from './materials'
 import {vegetation} from './nature'
+import {distantCanopy} from './botany'
 import {glow,random,sportCourt,surfaceMaps,textMap} from './surfaces'
 import {sites,type Site} from './data'
 
@@ -36,7 +38,9 @@ export function buildCampus(world:T.Scene,fx:Effects) {
         alphaTest:cut?.44:0,transparent:light,depthWrite:!light,blending:light?T.AdditiveBlending:T.NormalBlending,
         emissive:light?0xffb34b:map==='lampcore'?0xffdf9f:map.startsWith('sign')?0x351010:0x000000
       }),map==='water'?1:kind==='box'?2:light?4:map==='basket'||map==='pitch'?3:0,cut&&!map.startsWith('sign')?'canopy':map)
-      batch.set(key,{geo:geom[kind],material:mat,tx:[],colors:[],cast:!light&&kind!=='floor'&&!map.startsWith('sign')})
+      const geo=map in plants?new T.PlaneGeometry(1,1,4,4):geom[kind]
+      if(map in plants)distantCanopy(mat)
+      batch.set(key,{geo,material:mat,tx:[],colors:[],cast:!light&&kind!=='floor'&&!map.startsWith('sign')})
     }
     const b=batch.get(key)!
     temps.position.set(x,y,z)
@@ -45,12 +49,20 @@ export function buildCampus(world:T.Scene,fx:Effects) {
     b.tx.push(temps.matrix.clone());b.colors.push(new T.Color(color))
   }
   const box=(c:string,x:number,y:number,z:number,w:number,h:number,d:number,rot=0,map='')=>add('box',c,x,y,z,w,h,d,rot,map)
-  const floors:Solid[]=[]
+  const floors:(Solid&{map?:string})[]=[]
   const slab=(c:string,x:number,z:number,w:number,d:number,y=.02,map='',a=0)=>{
     add('floor',c,x,y,z,w,d,1,a,map)
-    if(map!=='water'&&w*d>=6)floors.push({x,z,w,d,h:y})
+    if(map&&w*d>=6)floors.push({x,z,w,d,h:y,map})
   }
-  const ground=(x:number,z:number):number=>floors.reduce((y,s)=>contains(s,x,z)?Math.max(y,s.h):y,garden.ground(x,z))
+  function terrain(x:number,z:number){
+    const park=garden.ground(x,z)
+    let h=park,map=park>-.10?'paving':'lawn'
+    for(const slab of floors)if(slab.h>h&&contains(slab,x,z)){h=slab.h;map=slab.map??'road'}
+    if(Math.abs(x+58)<2.47&&Math.abs(z-82)<55)map='shelter'
+    const pier=deckHeight(x,z)
+    return pier>h?{h:pier,map:x> -98&&x< -88&&z> -24&&z<12?'wood':'stone'}:{h,map}
+  }
+  const ground=(x:number,z:number)=>terrain(x,z).h
   const post=(c:string,x:number,y:number,z:number,h:number,d:number)=>add('cylinder',c,x,y,z,d,h,d)
   const hedge=(x:number,z:number,w:number,h:number,d:number,c='#376137')=>add('bush',c,x,h*.44,z,w,h,d,r()*.27)
   const solid=(x:number,z:number,w:number,d:number,h:number,id?:string)=>{
@@ -76,6 +88,7 @@ export function buildCampus(world:T.Scene,fx:Effects) {
     add('lamp','#ffb467',x,h,z,3.2,3.2,1,PI/2,'glow')
   }
   const greens=['#d4e1cb','#c0dfc7','#efffe2','#d5e3dd','#deedcd']
+  const dorms=[[-6,-184],[-51,-229],[56,-210],[117,-194],[121,-116],[102,-72],[-198,-111],[-199,-157],[182,26],[183,110],[-130,-257]]
   function tree(x:number,z:number,size=7,far=false){
     if(Math.abs(x)===10.8){avenueTrees.push([x,z,size*1.49,r()*PI]);solids.push({x,z,w:.47,d:.47,h:4});return}
     const h=size*(.86+r()*.33),w=h*(.93+r()*.47),tint=greens[Math.floor(r()*greens.length)]
@@ -86,10 +99,11 @@ export function buildCampus(world:T.Scene,fx:Effects) {
       solids.push({x,z,w:.38,d:.38,h:h*.48})
       return
     }
-    const species=type==='oak'?'oak':'linden'
-    for(let i=0;i<2;i++)
-      add('panel',tint,x,h*.49-.10,z,w,h,1,PI*i/2+a,species)
-
+    // Consume all seeded samples before clearance checks so the positions of
+    // the later courtyard trees remain identical. Allow for the rotating crown.
+    const margin=w*.43
+    if(dorms.some(([cx,cz])=>Math.abs(x-cx)<26+margin&&Math.abs(z-cz-2.5)<10+margin))return
+    add('panel',tint,x,h*.49-.10,z,w,h,1,a,type==='oak'?'oak':'linden')
   }
   slab('#ffffff',0,0,2800,2800,-.10,'lawn')
   // Lake shore and promenade. Buildings, roads and water share one metre scale.
@@ -187,7 +201,7 @@ export function buildCampus(world:T.Scene,fx:Effects) {
   solid(75,92,6.2,38,20,'hall')
   solid(14,-111,66,24,21,'library')
   solid(13,-97,18,5,22,'library')
-  for(const [x,z] of [[-6,-184],[-51,-229],[56,-210],[117,-194],[121,-116],[102,-72],[-198,-111],[-199,-157],[182,26],[183,110],[-130,-257]])solid(x,z,52,15,22,'dorm')
+  for(const [x,z] of dorms)solid(x,z,52,15,22,'dorm')
   const roof=lettering('南昌大学',17,4,0,28.25,.98,'#c32c1c')
   sign('第一教学楼',101,5.31,129.64,10.4,1.88,'#9b411c')
   sign('实验楼',105,5.38,15.62,7,1.94)
@@ -279,10 +293,6 @@ export function buildCampus(world:T.Scene,fx:Effects) {
     const ob=zones.find(s=>contains(s,p.x,p.z,1.3))
     return sites.find(s=>s.id===ob?.id)
   }
-  function clear(x:number,z:number,y=0){
-    if(Math.abs(x)>217||z< -255||z>222)return false
-    if(y<1&&contains(lake,x,z,.85))return false
-    return !solids.some(b=>b.h+.3>y&&contains(b,x,z,.5))
-  }
-  return {targets:[...targets,...street.targets,...garden.targets] as T.Mesh[],placeAt,clear,roof,avenueTrees,ground,lamps,solids,wall:surfaces.wall,brick:surfaces.brick}
+  const {clear,cameraClear,deckHeight}=campusCollision(solids,[...targets,...garden.targets],avenueTrees,world.children)
+  return {targets:[...targets,...street.targets,...garden.targets] as T.Mesh[],placeAt,clear,cameraClear,terrain,roof,avenueTrees,ground,lamps,solids,wall:surfaces.wall,brick:surfaces.brick}
 }
