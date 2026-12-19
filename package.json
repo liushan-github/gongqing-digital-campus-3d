@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5347",
-    "test": "node scripts/check-poses.mjs && node scripts/verify.mjs && node scripts/verify-switch.mjs",
+    "test": "node scripts/verify-climate.mjs && node scripts/check-poses.mjs && node scripts/verify-motion.mjs && node scripts/verify.mjs && node scripts/verify-switch.mjs && node scripts/verify-conditions.mjs",
     "model": "node scripts/blender/rebuild.mjs",
     "layout": "python3 scripts/generate_scaffold_config.py design/ownership.json --project-root .",
     "audit": "python3 scripts/audit.py",

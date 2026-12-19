@@ -1,4 +1,8 @@
+import {fractureMap,snowTracks} from './tracks'
 import * as T from 'three'
+import {illuminate,precipitation,type Climate} from './weather'
+import {analytics} from './analytics'
+import {createMeadow} from './vegetation'
 import {sites,homeMarkers,type Site,type Layer,type Mode} from './data'
 import {eye,aim,makeFX,survey} from './materials'
 import {buildCampus} from './campus'
@@ -6,9 +10,10 @@ import {avenue,skyDome,horizon} from './nature'
 import {glow} from './surfaces'
 import {architecture} from './structures'
 import {irradiance,reservoir,walkerShadow} from './lighting'
-import {loadWalker,speeds,type Student} from './walker'
+import {createPrecipitationState} from './precipitationState'
+import {loadWalker,speeds,type Student,type StudentAction} from './walker'
 
-export type View={student:Student,onShown:(id:Student)=>void,layer:Layer,active?:Site,focus:(site?:Site)=>void,mode:Mode,holo:boolean,paused:boolean,labels:boolean}
+export type View={climate:Climate,student:Student,onShown:(id:Student)=>void,layer:Layer,active?:Site,focus:(site?:Site)=>void,mode:Mode,holo:boolean,paused:boolean,labels:boolean}
 const {sin,cos,atan2,PI}=Math
 const clamp=T.MathUtils.clamp
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -36,24 +41,37 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   sun.position.set(-247,156,96)
   sun.castShadow=true;sun.shadow.mapSize.set(4096,4096)
   Object.assign(sun.shadow.camera,{left:-252,right:252,bottom:-205,top:205,near:1,far:682})
+  sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.bias=-.00010;sun.shadow.normalBias=.046
-  world.add(sun,new T.HemisphereLight(0xbdd8ff,0xb6aea3,1.54))
+  const skyLight=new T.HemisphereLight(0xbdd8ff,0xb6aea3,1.54)
+  world.add(sun,skyLight)
   const shadow=new T.Mesh(new T.PlaneGeometry(1.8,1.1),new T.MeshBasicMaterial({color:0x010907,map:glow(),transparent:true,opacity:.88,depthWrite:false}))
   shadow.rotation.x=-PI/2;shadow.visible=false;world.add(shadow)
   const fill=new T.DirectionalLight(0xffead6,.95)
   fill.position.set(0,3,6)
   world.add(fill,fill.target)
-  const sky=skyDome()
+  const fx=makeFX(),u=fx.u
+  const tracks=snowTracks(),fractures=fractureMap()
+  u.soleMap.value=tracks.map
+  u.trackCentre.value=tracks.centre
+  u.iceMap.value=fractures
+  const sky=skyDome(fx)
   world.add(sky)
   let loaded=false,closed=false,walker:Awaited<ReturnType<typeof loadWalker>>|undefined
-  const fx=makeFX(),u=fx.u,campus=buildCampus(world,fx)
+  const campus=buildCampus(world,fx)
+  const meadow=createMeadow(world,fx,campus)
+  const dataLayers=analytics(world,fx)
+  const relight=illuminate(world,sun,skyLight,renderer,fx)
+  const precipitationMode=precipitation(world,fx)
+  const deposits=createPrecipitationState()
+  const surfaceReadout=el.parentElement!.querySelector<HTMLElement>('.surface-state')!
   world.add(horizon(fx))
   u.lightAtlas.value=irradiance(campus)
   const water=reservoir(renderer,world,sky,fx)
   const actorShadow=walkerShadow(renderer,world,sun,fx)
   // One live perspective for every camera. The poster is used only if WebGL fails.
   Promise.all([
-    architecture(fx,campus.wall).then(({scene,environment,targets})=>{
+    architecture(fx,campus.wall,campus.brick).then(({scene,environment,targets})=>{
       if(closed){release(scene);environment.dispose();return}
       world.environment=environment;world.environmentIntensity=.35
       world.add(scene);campus.targets.push(...targets)
@@ -69,7 +87,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     decode(state().student)
   }).catch(e=>{if(!closed){console.error('校园资源载入失败',e);onFailure()}})
   const pins=sites.map(s=>el.parentElement!.querySelector<HTMLButtonElement>('[data-place="'+s.id+'"]')!)
-  const dot=el.parentElement!.querySelector<HTMLElement>('.map-person')!
+  const dot=el.parentElement!.querySelector<SVGGElement>('.map-person')!
   const bindings=new AbortController()
   const keys=new Set<string>(),motion=new T.Vector3(),player=new T.Vector3(-2.4,.09,95)
   let mode:Mode='orbit',prev:Site|undefined,prevLayer:Layer='overview'
@@ -99,6 +117,14 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       if(!closed){failed.add(id);dirty=true;console.error('人物加载失败',e)}
     }).finally(()=>loading.delete(id))
   }
+  let pendingAction:StudentAction|undefined
+  function perform(id:StudentAction){
+    if(!['first','third'].includes(state().mode))return
+    if(state().mode==='first'&&id!=='jump')return
+    if(walker&&current===state().student)walker.action(id)
+    else pendingAction=id
+    dirty=true
+  }
   function avatar(id:Student){
     decode(id)
     const next=visitors.get(id)
@@ -108,7 +134,8 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       socket.clear().add(next.body)
       walker=next;current=id
     }
-    socket.visible=!!walker
+    if(pendingAction&&walker&&id===current){walker.action(pendingAction);pendingAction=undefined}
+    socket.visible=mode==='third'&&!!walker
     if(next)decode(id==='male'?'female':'male')
   }
   function publishAvatar(s:View){
@@ -130,7 +157,12 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     state().focus(site)
   }
   function home(){
-    target.copy(aim);desired=goal;yaw=azimuth;tilt=elevation
+    if(state().layer==='overview'){
+      target.copy(aim);desired=goal;yaw=azimuth;tilt=elevation
+    }else{
+      // Compose the entire network inside the page's central opening.
+      target.set(6,0,28);desired=640;yaw=1.16;tilt=.91
+    }
     angle=azimuth+Math.atan2(sin(angle-azimuth),cos(angle-azimuth))
     dirty=true
   }
@@ -148,7 +180,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     heading=PI;pitch=mode==='fly'?-.55:({admin:.197,hall:.21,library:.208,dorm:.19,lab:.17}[id]??.044);facing=0;dirty=true;portrait=false
   }
   function zoom(scale:number){
-    if(mode==='orbit')desired=clamp(desired/scale,44,504)
+    if(mode==='orbit')desired=clamp(desired/scale,44,state().layer==='overview'?504:820)
     else if(mode==='third')follow=clamp(follow/scale,2.2,10)
     dirty=true
   }
@@ -194,6 +226,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   }
   function wheel(e:WheelEvent){e.preventDefault();zoom(Math.exp(-clamp(e.deltaY,-200,200)*.0018))}
   function key(e:KeyboardEvent){
+    if(e.type==='keydown'&&(e.defaultPrevented||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement))return
     if(mode==='orbit'||e.altKey||e.ctrlKey||e.metaKey)return
     if(!/^(Key[WASDEQ]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code))return
     e.preventDefault()
@@ -201,6 +234,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     dirty=true
   }
   function blur(){keys.clear();drag.clear();dirty=true}
+  let stride=0,stamp=0
   function walk(dt:number){
     const held=(...codes:string[])=>Number(codes.some(c=>keys.has(c)))
     const forward=held('KeyW','ArrowUp')-held('KeyS','ArrowDown'),right=held('KeyD')-held('KeyA')
@@ -223,32 +257,54 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     }
     if(!flying)player.y=campus.ground(player.x,player.z)+.005
     moving=Math.hypot(old.x-player.x,old.z-player.z)>.0001
-    if(moving){portrait=false;heading=atan2(motion.x,motion.z)}
+    if(moving){
+      portrait=false
+      const aimHeading=atan2(motion.x,motion.z)
+      heading+=atan2(sin(aimHeading-heading),cos(aimHeading-heading))*(1-Math.exp(-dt*16))
+    }
+    if(!flying&&walker){
+      const phase=walker.phase()
+      const gait=walker.step(moving,sprint,state().paused&&!moving&&!phase.action&&(phase.move??0)<.001?0:dt)
+      el.dataset.motion=gait
+      el.dataset.lift=walker.lift().toFixed(3)
+      walker.body.position.copy(player)
+      walker.body.rotation.y=heading
+      const stepLength=sprint?1.42:.69
+      if(moving&&u.snowCover.value>.025&&walker.lift()<.02){
+        stride+=Math.hypot(old.x-player.x,old.z-player.z)
+        if(stride>=stepLength){
+          stride%=stepLength
+          const offset=stamp%2?.11:-.11
+          tracks.stamp(player.x+offset*cos(heading),player.z-offset*sin(heading),heading,u.clockSec.value)
+          el.dataset.footsteps=String(++stamp)
+        }
+      }
+      shadow.position.set(player.x,player.y+.004,player.z)
+    }
     if(mode!=='third')portrait=false
     el.dataset.portrait=String(portrait)
     const targetDir=new T.Vector3(sin(facing)*cos(pitch),sin(pitch),-cos(facing)*cos(pitch))
     camera.position.copy(player)
-    if(!flying)camera.position.y+=mode==='third'?1.42:(state().student==='male'?1.64:1.54)
+    if(!flying)camera.position.y+=mode==='third'?1.42:(state().student==='male'?1.64:1.54)+(walker?.lift()??0)
     if(mode==='third'){
+      const gesture=walker?.phase().action
+      const close=portrait&&!gesture
+      camera.fov=close?37:portrait?54:64
       if(portrait){
-        camera.position.y=player.y+(current==='male'?1.53:1.42)
+        camera.position.y=player.y+(close?(current==='male'?1.62:1.52):1.41)
         targetDir.set(sin(facing),-.045,-cos(facing))
       }
-      const back=targetDir.clone().multiplyScalar(portrait?-1.46:-follow)
+      const back=targetDir.clone().multiplyScalar(close?-1.18:portrait?-3.52:-follow)
       back.y=portrait?.025:Math.max(-.92,back.y+1.15)
       for(let i=1;i<=20;i++){
         const next=camera.position.clone().addScaledVector(back,1/20)
         if(!campus.clear(next.x,next.z,next.y))break
         camera.position.copy(next)
       }
-      camera.lookAt(player.clone().add(new T.Vector3(0,portrait?(current==='male'?1.38:1.27):1.31,0)).addScaledVector(targetDir,portrait?0:1.24))
-      if(walker){
-        shadow.position.set(player.x,player.y+.004,player.z)
-        walker.body.position.copy(player);walker.body.rotation.y=heading
-        el.dataset.motion=walker.step(moving,sprint,state().paused&&!moving?0:dt)
-      }
+      const y=close?(current==='male'?1.573:1.46):portrait?1.13:1.25
+      camera.lookAt(player.clone().add(new T.Vector3(0,y,0)).addScaledVector(targetDir,portrait?0:1.24))
     }else camera.lookAt(camera.position.clone().add(targetDir))
-    dot.style.transform='translate('+Math.round(82+player.x*.32)+'px,'+Math.round(85+player.z*.32)+'px) rotate('+facing+'rad)'
+    dot.style.transform='translate('+(270+player.x)+'px,'+(290+player.z)+'px) rotate('+facing+'rad)'
     el.dataset.player=player.toArray().map(n=>n.toFixed(3)).join(',')
   }
   const point=new T.Vector3()
@@ -264,7 +320,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       point.copy(s.layer==='overview'&&defaultMark?anchors[i]:point.set(site.x,site.alt,site.z)).project(camera)
       const x=960*(1+point.x),y=540*(1-point.y)
       const w=pin.offsetWidth,h=pin.offsetHeight,l=Math.round(x-w/2),t=Math.round(y-h-26)
-      const hidden=point.z< -1||point.z>1||l<438||l+w>1482||t<210||y>(s.active?790:940)
+      const hidden=point.z< -1||point.z>1||l<438||l+w>1482||t<(s.layer!=='overview'&&!s.active?268:210)||y>(s.active?784:910)
         ||(l+w>1410&&y>695)||rects.some(([a,b,c,d])=>l+w+6>a&&l-6<c&&y>b&&t<d)
       pin.style.visibility=hidden?'hidden':'visible'
       if(!hidden){rects.push([l,t,l+w,y]);pin.style.transform='translate3d('+l+'px,'+t+'px,0)'}
@@ -278,11 +334,12 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   window.addEventListener('keydown',key,{signal});window.addEventListener('keyup',key,{signal});window.addEventListener('blur',blur,{signal})
   function lost(e:Event){e.preventDefault();cancelAnimationFrame(frame);onFailure()}
   canvas.addEventListener('webglcontextlost',lost,{signal})
-  let lastKey='',elapsed=0,frameCount=0
+  let lightingKey='',lastKey='',elapsed=0,frameCount=0
   function animate(t:number){
     frame=requestAnimationFrame(animate)
     if(document.hidden||t-last<15||!loaded)return
-    const dt=Math.min(.1,(t-last)/1000);last=t
+    const wallTime=last?Math.min(.35,(t-last)/1000):0
+    const dt=Math.min(.1,wallTime);last=t
     const s=state()
     if(s.mode!==mode){
       const previous=mode;mode=s.mode;blur();prev=undefined
@@ -290,13 +347,18 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       if(mode==='orbit')home()
       if(mode!=='third'){socket.visible=false;failed.clear()}
       if(previous==='orbit'||mode==='fly'||previous==='fly')reset()
-      if(mode!=='orbit'){camera.clearViewOffset();camera.aspect=16/9;camera.fov=mode==='fly'?57:64}
+      if(mode!=='orbit'){canvas.focus({preventScroll:true});camera.clearViewOffset();camera.aspect=16/9;camera.fov=mode==='fly'?57:64}
     }
     if(destination){const arrival=destination;destination='';if(mode!=='orbit')teleport(arrival)}
-    if(mode==='third')avatar(s.student)
+    if(mode==='third'||mode==='first')avatar(s.student)
+    else pendingAction=undefined
     shadow.visible=mode==='third'&&!!walker
     const layerChange=s.layer!==prevLayer
-    if(layerChange){prevLayer=s.layer;fx.setLayer(s.layer);dirty=true}
+    if(layerChange){
+      prevLayer=s.layer;fx.setLayer(s.layer)
+      if(mode==='orbit'&&!s.active)home()
+      dirty=true
+    }
     if(prev!==s.active){
       prev=s.active;dirty=true
       if(prev){
@@ -308,11 +370,13 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
         }
       }else if(mode==='orbit')home()
     }
-    const keyStr=[s.layer,s.active?.id,s.paused,s.holo,s.labels,mode].join('.')
+    const {minutes,weather}=s.climate
+    const climate=deposits.advance(s.paused?0:wallTime,s.climate)
+    const keyStr=[s.layer,s.active?.id,s.paused,s.holo,s.labels,mode,minutes,weather].join('.')
     const k=reduced?1:1-Math.exp(-dt*7)
     const stable=Math.abs(angle-yaw)+Math.abs(tilt-elv)+Math.abs(desired-distance)+target.distanceTo(at)<.002
     const still=stable&&mode==='orbit'&&Math.abs(u.hologram.value-Number(s.holo))<.001
-    if(still&&keyStr===lastKey&&!dirty&&u.age.value>=1.65&&(s.paused||(!s.holo&&u.home.value===1&&elapsed<.048))&&idle++>2){elapsed+=dt;return}
+    if(still&&keyStr===lastKey&&!dirty&&u.age.value>=1.65&&(s.paused||(weather==='clear'&&s.layer==='overview'&&!s.holo&&u.home.value===1&&elapsed<.027))&&idle++>2){elapsed+=dt;return}
     elapsed=0;dirty=false;lastKey=keyStr
     if(!still)idle=0
     if(!s.paused)u.clockSec.value+=dt
@@ -330,21 +394,68 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       u.home.value=1-T.MathUtils.smoothstep(offset,.001,.65)
     }else{walk(dt);u.home.value=0}
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
+    // Concentrate shadow texels around the walking path at eye level.
+    const near=mode==='first'||mode==='third'
+    const cx=near?Math.round(player.x/25)*25:0,cz=near?Math.round(player.z/25)*25:0
+    const nextLight=[minutes,weather,s.holo,s.layer,near,cx,cz].join('.')
+    if(lightingKey!==nextLight){
+      const span=near?83:269
+      sun.shadow.camera.left=sun.shadow.camera.bottom=-span
+      sun.shadow.camera.right=sun.shadow.camera.top=span
+      sun.shadow.camera.updateProjectionMatrix()
+      sun.target.position.set(cx,0,cz)
+      sun.target.updateMatrixWorld()
+      renderer.shadowMap.needsUpdate=true
+      water.invalidate()
+      lightingKey=nextLight
+    }
+    relight(s.climate,camera.position.y)
+    if(s.layer!=='overview'&&mode==='orbit'){
+      const density=world.fog as T.FogExp2
+      density.density*=Math.min(1,255/camera.position.y)
+    }
+    u.wetness.value=climate.wetness
+    u.snowCover.value=climate.snowCover
+    tracks.update(u.clockSec.value,climate.snowCover)
+    u.ice.value=climate.ice
+    u.puddles.value=climate.puddles
+    u.rain.value=Number(weather==='rain')
+    u.flakes.value=Number(weather==='snow')
+    for(const key of ['wetness','ice','puddles','snowCover','temperature'] as const)el.dataset[key]=climate[key].toFixed(3)
+    const flags=[climate.temperature.toFixed(0)+'°C']
+    if(climate.snowCover>.015)flags.push((climate.temperature>0?'融雪':'积雪')+' '+Math.round(climate.snowCover*100)+'%')
+    if(climate.ice>.01)flags.push((climate.temperature>0?'消融':'结冰')+' '+Math.round(climate.ice*100)+'%')
+    if(climate.puddles>.01)flags.push('积水 '+Math.round(climate.puddles*100)+'%')
+    else if(climate.wetness>.03)flags.push('地面湿润')
+    const info=flags.join('  ·  ')
+    if(surfaceReadout.textContent!==info)surfaceReadout.textContent=info
+    sun.position.add(sun.target.position)
+    meadow(camera)
+    precipitationMode(weather)
+    dataLayers.update(s.layer,s.active,mode)
     world.background=s.holo?new T.Color('#04172b'):null
     sky.visible=!s.holo;sky.position.copy(camera.position)
-    fill.visible=portrait&&mode==='third'
+    fill.visible=mode==='third'
+    fill.intensity=portrait?.52+.5*u.daylight.value:.14+.18*(1.-u.daylight.value)
     if(fill.visible){
       fill.position.copy(camera.position).add(new T.Vector3(1.15,.68,0))
       fill.target.position.copy(player).y+=1.45
     }
+    shadow.material.opacity=.27+.56*u.daylight.value*(1.-u.clouds.value*.7)
     positionLabels(s)
+    // The layered avatar depth pass must never consume the sun update.
+    const refreshSun=renderer.shadowMap.needsUpdate
+    renderer.shadowMap.needsUpdate=false
     actorShadow.update(shadow.visible,player)
+    renderer.shadowMap.needsUpdate=refreshSun
     water.refresh(camera)
     renderer.render(world,camera)
     publishAvatar(s)
     if(u.age.value<1.65)u.age.value+=dt
     el.dataset.ready='true';el.dataset.mode=mode;el.dataset.camera=camera.position.toArray().map(v=>v.toFixed(3)).join(',')
     el.dataset.holo=u.hologram.value.toFixed(2);el.dataset.layer=s.layer
+    el.dataset.weather=weather
+    el.dataset.minutes=String(minutes)
     el.dataset.metrics=[++frameCount,renderer.info.render.calls,renderer.info.render.triangles].join(',')
     el.dataset.age=u.age.value.toFixed(3)
     el.dataset.settled=String(still)
@@ -359,7 +470,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       }
     }})
   }
-  return {zoom,reset,select,teleport,retry(id:Student){failed.delete(id);decode(id)},portrait(){
+  return {zoom,reset,select,teleport,perform,retry(id:Student){failed.delete(id);decode(id)},portrait(){
       if(mode!=='third')return
       portrait=!portrait;facing=portrait?heading:heading-PI;pitch=portrait?0:.105;dirty=true
     },turn(){yaw+=PI/6;dirty=true},stop(){blur()},
@@ -369,7 +480,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       socket.clear()
       for(const v of visitors.values()){v.dispose();release(v.body)}
       visitors.clear()
-      release(world);water.dispose();actorShadow.dispose();u.lightAtlas.value?.dispose();world.environment?.dispose();sun.shadow.dispose();renderer.dispose();canvas.remove()
+      tracks.map.dispose();fractures.dispose();dataLayers.dispose();release(world);water.dispose();actorShadow.dispose();u.lightAtlas.value?.dispose();world.environment?.dispose();sun.shadow.dispose();renderer.dispose();canvas.remove()
     }}
 }
 

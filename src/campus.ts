@@ -30,7 +30,7 @@ export function buildCampus(world:T.Scene,fx:Effects) {
       const ground=map==='lawn'||map==='road'||map==='paving'
       const mat=ground?fx.prepare(new T.MeshStandardMaterial({
         ...surfaces[map],normalScale:new T.Vector2().setScalar(map==='road'?1.1:map==='lawn'?.48:1.45),
-        roughness:map==='road'?.59:.89,metalness:0
+        roughness:map==='road'?.92:.89,metalness:0
       }),0,map):fx.prepare(new T.MeshLambertMaterial({map:maps[map]??null,
         side:kind==='panel'||light?T.DoubleSide:T.FrontSide,
         alphaTest:cut?.44:0,transparent:light,depthWrite:!light,blending:light?T.AdditiveBlending:T.NormalBlending,
@@ -284,5 +284,5 @@ export function buildCampus(world:T.Scene,fx:Effects) {
     if(y<1&&contains(lake,x,z,.85))return false
     return !solids.some(b=>b.h+.3>y&&contains(b,x,z,.5))
   }
-  return {targets:[...targets,...street.targets,...garden.targets] as T.Mesh[],placeAt,clear,roof,avenueTrees,ground,lamps,solids,wall:surfaces.wall.map}
+  return {targets:[...targets,...street.targets,...garden.targets] as T.Mesh[],placeAt,clear,roof,avenueTrees,ground,lamps,solids,wall:surfaces.wall,brick:surfaces.brick}
 }

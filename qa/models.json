@@ -1,7 +1,7 @@
 {
   "status": "通过",
   "timeZone": "Asia/Shanghai",
-  "time": "2026-12-20 02:29:04",
+  "time": "2026-12-20 03:40:41",
   "male": {
     "files": [
       {
@@ -114,10 +114,11 @@
       "meanDiscardedWeight": 0.0001663372302873277
     },
     "mesh": {
-      "inputBytes": 21343120,
-      "outputBytes": 6132428,
-      "inputTriangles": 149950,
-      "triangles": 149950,
+      "file": "model/tripo/male/student.glb",
+      "inputBytes": 30276736,
+      "outputBytes": 18467616,
+      "inputTriangles": 362996,
+      "triangles": 362996,
       "bones": [
         66
       ],
@@ -130,25 +131,25 @@
         [
           "image/jpeg",
           [
-            2048,
-            2048
+            4096,
+            4096
           ],
           [
             "metallicRoughnessTexture"
           ]
         ],
         [
-          "image/jpeg",
+          "image/png",
           [
-            2048,
-            2048
+            4096,
+            4096
           ],
           [
             "normalTexture"
           ]
         ],
         [
-          "image/webp",
+          "image/jpeg",
           [
             4096,
             4096
@@ -158,7 +159,75 @@
           ]
         ]
       ],
-      "sha256": "9041d7e2bbfafc580213e62b9c5854a2c315b1208ef9f17def1d3189da1d2ef4"
+      "sha256": "daaf2def5b54bf5c5c51b3957d0aacf73b7d1fc8bccde8f51beb7ef32fa539bd",
+      "textureSource": "Tripo Ultra",
+      "tangents": "MikkTSpace",
+      "proceduralActions": [
+        "jump",
+        "wave",
+        "stretch"
+      ]
+    },
+    "binding": {
+      "meshSource": "model/tripo/raw/male.glb",
+      "rigSource": "model/tripo/raw/male-final.glb",
+      "bytes": 30276736,
+      "bones": 66,
+      "animations": [
+        "idle",
+        "walk",
+        "run"
+      ],
+      "triangles": 362996,
+      "bindTransform": [
+        0.9785764982225373,
+        0,
+        0,
+        0,
+        0,
+        0.9785764982225373,
+        0,
+        0,
+        0,
+        0,
+        0.9785764982225373,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "textures": [
+        [
+          "image/jpeg",
+          [
+            4096,
+            4096
+          ]
+        ],
+        [
+          "image/png",
+          [
+            4096,
+            4096
+          ]
+        ],
+        [
+          "image/jpeg",
+          [
+            4096,
+            4096
+          ]
+        ]
+      ],
+      "vertices": 201176,
+      "stationaryHelperVerticesRepaired": 0,
+      "distanceOverHeight": {
+        "rms": 0.00004202643890991495,
+        "p99": 0.00011422151772329933,
+        "max": 0.0009556395909187427
+      },
+      "meanDiscardedWeight": 0.00017774372509047443
     }
   },
   "female": {
@@ -273,10 +342,11 @@
       "meanDiscardedWeight": 0.00015248855202032308
     },
     "mesh": {
-      "inputBytes": 23345416,
-      "outputBytes": 6400556,
-      "inputTriangles": 149966,
-      "triangles": 149966,
+      "file": "model/tripo/female/student.glb",
+      "inputBytes": 33166116,
+      "outputBytes": 21273524,
+      "inputTriangles": 368983,
+      "triangles": 368983,
       "bones": [
         66
       ],
@@ -289,25 +359,25 @@
         [
           "image/jpeg",
           [
-            2048,
-            2048
+            4096,
+            4096
           ],
           [
             "metallicRoughnessTexture"
           ]
         ],
         [
-          "image/jpeg",
+          "image/png",
           [
-            2048,
-            2048
+            4096,
+            4096
           ],
           [
             "normalTexture"
           ]
         ],
         [
-          "image/webp",
+          "image/jpeg",
           [
             4096,
             4096
@@ -317,7 +387,75 @@
           ]
         ]
       ],
-      "sha256": "1d179d1c97a6202c7facf7acb2e0ae147783feed4d20d540451667fe39259255"
+      "sha256": "39b5a27268d0ca8e38c9e33c76cb7302c55691912b1e8e799526f089976e16ea",
+      "textureSource": "Tripo Ultra",
+      "tangents": "MikkTSpace",
+      "proceduralActions": [
+        "jump",
+        "wave",
+        "stretch"
+      ]
+    },
+    "binding": {
+      "meshSource": "model/tripo/raw/female.glb",
+      "rigSource": "model/tripo/raw/female-final.glb",
+      "bytes": 33166116,
+      "bones": 66,
+      "animations": [
+        "run",
+        "walk",
+        "idle"
+      ],
+      "triangles": 368983,
+      "bindTransform": [
+        0.9804077536393754,
+        0,
+        0,
+        0,
+        0,
+        0.9804077536393754,
+        0,
+        0,
+        0,
+        0,
+        0.9804077536393754,
+        0,
+        -0.0000076185591131412085,
+        -0.00003056991310040891,
+        0.000022876044715237293,
+        1
+      ],
+      "textures": [
+        [
+          "image/jpeg",
+          [
+            4096,
+            4096
+          ]
+        ],
+        [
+          "image/png",
+          [
+            4096,
+            4096
+          ]
+        ],
+        [
+          "image/jpeg",
+          [
+            4096,
+            4096
+          ]
+        ]
+      ],
+      "vertices": 207597,
+      "stationaryHelperVerticesRepaired": 0,
+      "distanceOverHeight": {
+        "rms": 0.00004388448622162969,
+        "p99": 0.0001280422076312433,
+        "max": 0.0007023108646344751
+      },
+      "meanDiscardedWeight": 0.00014299636690469702
     }
   }
 }

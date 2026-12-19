@@ -1,3 +1,6 @@
+import {botanicalLight} from './botany'
+import {analysisComposite} from './analytics'
+import {finishLight,finishRoughness,wallUV} from './finish'
 import * as T from 'three'
 import {sites, type Layer} from './data'
 
@@ -18,8 +21,12 @@ uniform vec4 region[8];
 uniform sampler2D lightAtlas;
 uniform sampler2D silhouette;
 uniform mat4 shadowVP;
-uniform float avatar;
-#ifdef LAKE
+uniform float avatar,daylight,lampStrength,wetness,snowCover,wind,clouds,sunset,analysisFocus;
+uniform vec3 sunDir;
+uniform float ice,puddles,rain,flakes;
+uniform sampler2D soleMap,iceMap;
+uniform vec2 trackCentre;
+uniform sampler2D analysisField;
 uniform mat4 mirrorVP;
 uniform sampler2D mirrorMap;
 float hash21(vec2 uv){
@@ -32,7 +39,6 @@ float breeze(vec2 p){
   return mix(mix(hash21(c),hash21(c+vec2(1.,0.)),f.x),
     mix(hash21(c+vec2(0.,1.)),hash21(c+1.),f.x),f.y)-.5;
 }
-#endif
 float band(float x,float w){return 1.0-smoothstep(0.0,w,abs(x));}
 float grid(float n){
   float width=max(fwidth(n),.0001);
@@ -59,16 +65,7 @@ const composite=`
     if (surface==3.) wire+=vec3(.03,.4,.43)*smoothstep(.43,.76,lum);
     base=mix(base,wire,hologram);
   }
-  if(layerID>.5){
-    float mass=0.;
-    for(int i=0;i<8;i++){
-      vec4 s=region[i];
-      float d=distance(s.xy,p.xz)/s.z;
-      mass=max(mass,(1.-smoothstep(.3,1.32,d))*(.25+.75*s.w));
-    }
-    vec3 heat=layerID<1.5?mix(vec3(.05,.78,1.),vec3(.16,1.,.56),mass):mix(vec3(1.,.81,.22),vec3(1.,.28,.065),mass);
-    base=mix(base,heat,mass*.37);
-  }
+  ${analysisComposite}
   if(age<1.65){
     float d=length(p-hit);
     float behind=d-(age*36.+.6);
@@ -87,14 +84,14 @@ const lighting=`
   groundLight*=1.-smoothstep(246.,255.,max(abs(wp.x),abs(wp.z)));
   float closeGround=1.-smoothstep(.14,3.7,wp.y);
   outgoingLight*=1.-.73*groundLight.r*closeGround;
-  outgoingLight+=vec3(1.,.527,.18)*groundLight.g*(.11+diffuseColor.rgb*1.99)*closeGround;
+  outgoingLight+=vec3(1.,.527,.18)*lampStrength*groundLight.g*(.18+diffuseColor.rgb*2.28)*closeGround;
   if(avatar>.5&&wp.y<.27){
     vec3 s=(shadowVP*vec4(wp,1.)).xyz*.5+.5;
     if(s.z>.49&&s.z<.82&&max(abs(s.x-.5),abs(s.y-.5))<.495){
       vec2 tap=vec2(.0028,.0028);
       float coverShadow=texture2D(silhouette,s.xy+tap).r+texture2D(silhouette,s.xy-tap).r+
                  texture2D(silhouette,s.xy+vec2(tap.x,-tap.y)).r+texture2D(silhouette,s.xy+vec2(-tap.x,tap.y)).r;
-      outgoingLight*=1.-coverShadow*vec3(.096,.087,.068);
+      outgoingLight*=1.-coverShadow*vec3(.096,.087,.068)*(.18+.82*daylight)*(1.-.77*clouds);
     }
   }
   if(surface==3.){
@@ -102,15 +99,7 @@ const lighting=`
     float detail=1.-smoothstep(.013,.09,length(fwidth(wp.xz)));
     outgoingLight*=mix(.86,.64+.46*grain,detail);
   }
-  #ifdef GLASS_PANE
-    float warm=smoothstep(.13,.44,diffuseColor.r-diffuseColor.b);
-    outgoingLight+=diffuseColor.rgb*warm*1.63;
-    outgoingLight*=.87+.13*smoothstep(0.,.24,1.-vMapUv.y);
-  #endif
-  #ifdef LAWN
-    float variation=sin(wp.x*.51+sin(wp.z*.67))*sin(wp.z*.32+wp.x*.27);
-    outgoingLight*=vec3(.27,.59,.28)*(.74+.18*variation+.16*sin(wp.z*.79+wp.x*.55)+.08*sin(wp.z*.11+wp.x*.32));
-  #endif
+  ${botanicalLight}
   #ifdef PAVING
     outgoingLight*=1.55;
   #endif
@@ -120,20 +109,7 @@ const lighting=`
     float tyre=1.-.10*pow(max(0.,cos(wp.x*4.59+sin(wp.z*.57)*.04)),4.);
     outgoingLight*=vec3(.89,.91,.97)*(1.-.24*exp(-edge*2.)+.061*strip)*tyre;
   #endif
-  #ifdef CANOPY
-    outgoingLight=diffuseColor.rgb*vec3(.79,.86,.80);
-  #endif
-  #ifdef FOLIAGE
-    vec3 bounce=diffuseColor.rgb*vec3(.35,.45,.32);
-    outgoingLight=outgoingLight*1.15+bounce*(.55+.52*smoothstep(1.,11.,wp.y));
-  #endif
-  #ifdef HEDGE
-    outgoingLight*=vec3(.52,.46,.54)*(.91+.15*sin(wp.x*2.32+wp.z*.92));
-    outgoingLight+=diffuseColor.rgb*vec3(.08,.10,.06)*smoothstep(.04,.9,wp.y);
-  #endif
-  #ifdef WALL
-    outgoingLight*=vec3(2.2,2.31,2.41);
-  #endif
+  ${finishLight}
   #ifdef LAKE
     {
     vec3 V=normalize(cameraPosition-wp);
@@ -141,32 +117,52 @@ const lighting=`
     float ripple=breeze(p*.43+shift)+.65*breeze(p*.84-shift)+.37*breeze(p*1.96+shift);
     float sweep=breeze(p.yx*.49+shift.yx)*.71+breeze(p*.12-shift*.54)*.52;
     vec4 coord=mirrorVP*vec4(wp,1.);
-    vec2 uv=coord.xy/coord.w*.5+.5+vec2(.006*sweep,.023*ripple);
+    // Shore ice advances inwards along a broken edge. Current and reflected
+    // ripples weaken with the thickness of the ice.
+    float bank=min(min(-61.-wp.x,wp.x+255.),min(wp.z+20.5,152.5-wp.z));
+    float veins=breeze(wp.xz*.118)+.54*breeze(wp.xz*.41);
+    float frozen=smoothstep(-.054,.046,ice-.05-.94*bank/86.+veins*.136)*smoothstep(.0,.08,ice);
+    vec2 uv=coord.xy/coord.w*.5+.5+vec2(.006*sweep,.023*ripple)*(1.-frozen)*(.86+.48*rain);
     vec3 reflected=texture2D(mirrorMap,clamp(uv,.002,.998)).rgb;
     float fresnel=pow(1.-max(V.y,0.),3.);
-    float rim=min(min(-61.-wp.x,wp.x+255.),min(wp.z+20.5,152.5-wp.z));
+    float rim=bank;
     vec3 depth=mix(vec3(.044,.083,.068),vec3(.007,.038,.060),smoothstep(0.,5.,rim));
     outgoingLight=mix(depth,reflected*vec3(.21,.37,.49),.23+fresnel*.59+.074*ripple);
     outgoingLight+=vec3(.08,.13,.19)*smoothstep(.44,.83,ripple);
     outgoingLight*=.58+.42*smoothstep(0.,1.6,rim);
+    outgoingLight*=.18+.82*daylight;
+    if(frozen>.001){
+      vec2 pIce=wp.xz*.022+veins*.021;
+      float crack=texture2D(iceMap,pIce).r*(.75+.38*abs(veins));
+      vec3 sheet=mix(vec3(.085,.218,.32),vec3(.53,.76,.87),clamp(.33+veins*.74+snowCover*.51,0.,1.));
+      sheet+=vec3(.41,.51,.56)*(crack+.048*breeze(wp.xz*7.));
+      outgoingLight=mix(outgoingLight,sheet*(.075+.84*daylight)+reflected*.21,frozen);
+    }
     }
   #endif
 `
 
 export function makeFX(){
-  const u={clockSec:{value:0},age:{value:9},hit:{value:new T.Vector3()},home:{value:1},
+  const u={analysisField:{value:null as T.Texture|null},analysisFocus:{value:-1},
+    sunDir:{value:new T.Vector3()},daylight:{value:1},lampStrength:{value:0},sunset:{value:0},
+    ice:{value:0},puddles:{value:0},rain:{value:0},flakes:{value:0},
+    soleMap:{value:null as T.Texture|null},iceMap:{value:null as T.Texture|null},trackCentre:{value:new T.Vector2()},
+    wetness:{value:0},snowCover:{value:0},clouds:{value:0},wind:{value:.3},
+    clockSec:{value:0},age:{value:9},hit:{value:new T.Vector3()},home:{value:1},
     avatar:{value:0},silhouette:{value:null as T.Texture|null},shadowVP:{value:new T.Matrix4()},
     hologram:{value:0},layerID:{value:0},lightAtlas:{value:null as T.Texture|null},
     mirrorMap:{value:null as T.Texture|null},mirrorVP:{value:new T.Matrix4()},
     region:{value:sites.map(s=>new T.Vector4(s.x,s.z,s.radius,0))}}
   function prepare<M extends T.MeshLambertMaterial|T.MeshStandardMaterial>(m:M,surface=0,name=''):M{
     const page=name||m.map?.name.replace('-diffuse','')||''
-    const type=page.startsWith('glass')?'GLASS_PANE':page==='stone'?'WALL':surface===1?'LAKE':
+    const type=page.startsWith('glass')?'GLASS_PANE':page.startsWith('masonryBrick')?'BRICK':
+      page==='stone'||page.startsWith('masonry')?'WALL':page==='roofDeck'?'ROOF':
+      /lampcore|Lantern|LED|Diffuser/.test(page)?'LUMINAIRE':surface===4?'AURA':surface===1?'LAKE':
       ['paving','lawn','road','canopy','foliage','hedge'].includes(page)?page.toUpperCase():'COMMON'
     const scale=page==='paving'?1.8:page==='road'?2.1:page==='lawn'?2.24:0
     m.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,u,{surface:{value:surface}})
-      shader.vertexShader='varying vec3 vCampus,vLocal;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      shader.vertexShader='#define '+type+'\nvarying vec3 vCampus,vLocal;\n'+shader.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         vec4 pos=vec4(transformed,1.);
         #ifdef USE_INSTANCING
@@ -180,18 +176,17 @@ export function makeFX(){
           #ifdef USE_NORMALMAP
             vNormalMapUv=vMapUv;
           #endif
-        `:type==='WALL'?`
-          #ifdef USE_MAP
-            vec3 axis=abs(normalize(mat3(modelMatrix)*objectNormal));
-            vMapUv=(axis.y>.75?vCampus.xz:vec2(axis.x>.75?vCampus.z:vCampus.x,vCampus.y))*.44;
+          #ifdef USE_ROUGHNESSMAP
+            vRoughnessMapUv=vMapUv;
           #endif
-        `:''}
+        `:type==='WALL'||type==='BRICK'?wallUV:''}
       `)
       shader.fragmentShader='#define '+type+'\n'+declarations+shader.fragmentShader
+        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+finishRoughness)
         .replace('#include <opaque_fragment>',lighting+'\n#include <opaque_fragment>')
         .replace('#include <fog_fragment>','#include <fog_fragment>\n'+composite)
     }
-    m.customProgramCacheKey=()=>'campus-v3-'+type
+    m.customProgramCacheKey=()=>'campus-v4-'+type
     return m
   }
   function setLayer(layer:Layer){

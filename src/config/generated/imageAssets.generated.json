@@ -7,7 +7,7 @@
     {
       "key": "scene",
       "label": "三维场景",
-      "hint": "方案一相机投影纹理及无 WebGL 时的降级画面",
+      "hint": "无 WebGL 时的降级画面",
       "files": [
         "gongqing-campus-scene.png"
       ]
@@ -17,6 +17,9 @@
       "label": "实景材质",
       "hint": "全景天空、远景树木、地表与墙面实拍材质",
       "files": [
+        "gongqing-campus-brick-diffuse.jpg",
+        "gongqing-campus-brick-normal.jpg",
+        "gongqing-campus-brick-roughness.jpg",
         "gongqing-campus-dusk.jpg",
         "gongqing-campus-forest.png",
         "gongqing-campus-lawn-diffuse.jpg",
@@ -25,7 +28,10 @@
         "gongqing-campus-paving-normal.jpg",
         "gongqing-campus-road-diffuse.jpg",
         "gongqing-campus-road-normal.jpg",
-        "gongqing-campus-wall-diffuse.jpg"
+        "gongqing-campus-road-roughness.jpg",
+        "gongqing-campus-wall-diffuse.jpg",
+        "gongqing-campus-wall-normal.jpg",
+        "gongqing-campus-wall-roughness.jpg"
       ]
     }
   ],
@@ -69,6 +75,30 @@
     "forest": {
       "folder": "environment",
       "file": "gongqing-campus-forest.png"
+    },
+    "wall-normal": {
+      "folder": "environment",
+      "file": "gongqing-campus-wall-normal.jpg"
+    },
+    "wall-roughness": {
+      "folder": "environment",
+      "file": "gongqing-campus-wall-roughness.jpg"
+    },
+    "brick-diffuse": {
+      "folder": "environment",
+      "file": "gongqing-campus-brick-diffuse.jpg"
+    },
+    "brick-normal": {
+      "folder": "environment",
+      "file": "gongqing-campus-brick-normal.jpg"
+    },
+    "brick-roughness": {
+      "folder": "environment",
+      "file": "gongqing-campus-brick-roughness.jpg"
+    },
+    "road-roughness": {
+      "folder": "environment",
+      "file": "gongqing-campus-road-roughness.jpg"
     }
   },
   "containerLibrary": {

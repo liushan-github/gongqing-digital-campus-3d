@@ -15,18 +15,18 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
 }
 export function textMap(label:string,color='#a32618'){
   return paint(1024,224,c=>{
-    c.font='bold 186px "Kaiti SC","STKaiti","PingFang SC",sans-serif'
+    c.font='bold '+Math.min(186,Math.floor(930/label.length))+'px "Kaiti SC","STKaiti","PingFang SC",sans-serif'
     c.fillStyle=color;c.textAlign='center';c.textBaseline='middle'
     Array.from(label).forEach((l,i)=>c.fillText(l,(i+.5)*1024/label.length,110))
   })
 }
 type Ground='paving'|'road'|'lawn'
-type SurfaceImage=`${Ground}-normal`|`${Ground|'wall'}-diffuse`
+type SurfaceImage=`${Ground|'wall'|'brick'}-normal`|`${Ground|'wall'|'brick'}-diffuse`|`${'wall'|'brick'|'road'}-roughness`
 
 function surfaceImage(loader:T.TextureLoader,id:SurfaceImage){
   const tex=loader.load(textureURL(id))
   tex.name=id
-  tex.colorSpace=id.endsWith('-normal')?T.NoColorSpace:T.SRGBColorSpace
+  tex.colorSpace=id.endsWith('-diffuse')?T.SRGBColorSpace:T.NoColorSpace
   tex.wrapS=tex.wrapT=T.RepeatWrapping
   tex.anisotropy=8
   return tex
@@ -39,8 +39,13 @@ export function surfaceMaps(){
     map:surfaceImage(loader,`${kind}-diffuse`),
     normalMap:surfaceImage(loader,`${kind}-normal`)
   })
-  return {road:ground('road'),paving:ground('paving'),lawn:ground('lawn'),
-    wall:{map:surfaceImage(loader,'wall-diffuse')}}
+  const facade=(part:'wall'|'brick')=>({
+    map:surfaceImage(loader,`${part}-diffuse`),
+    normalMap:surfaceImage(loader,`${part}-normal`),
+    roughnessMap:surfaceImage(loader,`${part}-roughness`)
+  })
+  return {road:{...ground('road'),roughnessMap:surfaceImage(loader,'road-roughness')},
+    paving:ground('paving'),lawn:ground('lawn'),wall:facade('wall'),brick:facade('brick')}
 }
 
 export function surface(kind:Ground,tiles:number){

@@ -110,22 +110,6 @@ function glazing(index:number){
 }
 
 export function facadeMaps(){
-  const wall=(brick:boolean,band=false)=>paint(band?2048:1024,band?40:512,c=>{
-    const {width,height}=c.canvas
-    const r=random(brick?601:602)
-    c.fillStyle=brick?'#b8ac9b':'#d1d3d4'
-    c.fillRect(0,0,width,height)
-    const w=brick?10:32,h=brick?4:20
-    for(let y=0;y<height;y+=h)for(let x=brick&&y%(2*h)?-w/2:0;x<width;x+=w){
-      const l=brick?212+r()*43:242+r()*13
-      c.fillStyle='rgb('+l+','+l+','+l+')'
-      c.fillRect(x+.42,y+.54,w-.48,h-.6)
-    }
-    for(let i=0;i<width*height/60;i++){
-      c.fillStyle=r()<.45?'#42515f0a':'#ffebdc11'
-      c.fillRect(r()*width,r()*height,1,2+r()*5)
-    }
-  })
   const roofDeck=paint(1024,256,c=>{
     const r=random(801)
     c.fillStyle='#363e47';c.fillRect(0,0,1024,256)
@@ -150,7 +134,6 @@ export function facadeMaps(){
   return {
     glass0:glazing(0),glass1:glazing(1),glass2:glazing(2),glass3:glazing(3),
     glass4:glazing(4),glass5:glazing(5),glassDoor:glazing(6),
-    masonry:wall(false),masonryBrick:wall(true),masonryBand:wall(false,true),
-    masonryBrickBand:wall(true,true),roofDeck,grille
+    roofDeck,grille
   }
 }

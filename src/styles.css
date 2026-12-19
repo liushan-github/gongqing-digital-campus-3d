@@ -135,7 +135,7 @@ div:has(>div>.dv-slot),div:has(>div>.stage){border-radius:0!important}
 .holo-control,.enter{position:absolute;bottom:34px}
 .holo-control{right:451px}.enter{left:451px}
 .mode-toggle,.tourbar button,.tourbar,.guide,.legend,.pad button{display:flex;align-items:center;justify-content:center;gap:10px}
-.mode-toggle,.tourbar,.guide,.mini,.legend,.pad button{background:linear-gradient(130deg,#083148ee,#031d31f5);border:1px solid #417687;color:#d8f4f5;border-radius:9px;box-shadow:0 5px 20px #03172b3b}
+.mode-toggle,.tourbar,.guide,.legend,.pad button{background:linear-gradient(130deg,#083148ee,#031d31f5);border:1px solid #417687;color:#d8f4f5;border-radius:9px;box-shadow:0 5px 20px #03172b3b}
 .mode-toggle{font-size:18px;letter-spacing:.06em;height:54px;padding:0 20px}
 .mode-toggle svg,.tourbar svg{color:var(--jade)}
 .mode-toggle:hover,.tourbar button:hover,.pad button:active,.mode-toggle[aria-pressed=true],.tourbar button[aria-pressed=true]{color:#b2ffe4;background:#176564;border-color:#6fffd8}
@@ -158,11 +158,6 @@ body:has(.stage.roaming) div:has(>div>.dv-slot:not([data-slot=title])){visibilit
 .tourbar i{width:1px;height:26px;background:#386175}
 .guide{bottom:31px;padding:14px 24px;color:#d3e6f3}
 .guide kbd{background:#174957;padding:2px 9px;font-size:17px;border-radius:5px;color:#b7ffe0}
-.mini{position:absolute;left:36px;bottom:34px;padding:10px}
-.minimap{position:relative;width:164px;height:170px;border-radius:5px;overflow:hidden}
-.minimap svg g{cursor:pointer}
-.map-person{position:absolute;left:-7px;top:-8px;display:block;width:14px;height:16px;background:#fff5aa;clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%);pointer-events:none}
-.mini select{background:#113647;border:0;cursor:pointer;color:#d6fff9;border-radius:3px;margin-top:8px;width:164px;font:16px/1.5 "PingFang SC",sans-serif;padding:6px}
 .pad{position:absolute;bottom:36px;right:40px;display:grid;gap:7px;grid-template-columns:repeat(3,54px)}
 .pad button{width:54px;height:54px;touch-action:none}
 .pad button:first-child{grid-area:1/2}
@@ -191,3 +186,43 @@ body:has(.stage.roaming) [data-block-id]:has(.dv-slot:not([data-slot=title])){vi
 .scene-loading:before{content:"";display:block;margin:0 auto 17px;width:31px;height:31px;border-radius:50%;border:3px solid #285467;border-top-color:#80ffcd;animation:load-world 1s infinite linear}
 @keyframes load-world{to{transform:rotate(360deg)}}
 .world[data-ready=true]+.scene-loading{display:none}
+.atmosphere,.time-value,.weather-options,.atmosphere button,.timeline>div{display:flex;align-items:center}
+.atmosphere{position:absolute;bottom:108px;left:50%;transform:translateX(-50%);height:59px;gap:14px;padding:0 14px;background:linear-gradient(105deg,#0b3144f5,#051d2ff2);border:1px solid #92dece54;border-radius:10px;box-shadow:0 7px 23px #00152140,inset 0 1px #9cfff70c;backdrop-filter:blur(12px)}
+.atmosphere button{justify-content:center;color:#c7e3ea;gap:6px;white-space:nowrap}
+.atmosphere button:hover{color:#a2ffdb}
+.atmosphere button:disabled{opacity:.38;cursor:default}
+.atmosphere .time-play{width:29px;height:29px;border-radius:50%;border:1px solid #81f8cd78;color:#91f3d5;flex:none}
+.time-play svg.lucide-play{margin-left:2px}
+.time-value{gap:9px;color:#ffce89}
+.time-value output{color:#fffcf3;font:600 22px/1.2 "Avenir Next",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.timeline{width:252px;margin:0 10px;flex:none}
+.timeline input{height:21px;appearance:none;cursor:pointer;touch-action:none;display:block;width:100%;margin:0;background:transparent}
+.timeline input::-webkit-slider-runnable-track{height:5px;border-radius:4px;background:linear-gradient(90deg,#3c557f,#906da7 18%,#ffb672 27%,#ffde95 37%,#a3e5f2 50%,#ffe3a1 62%,#fda57e 75%,#8c6fa0 83%,#455f8e)}
+.timeline input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:white;box-shadow:0 0 0 4px #dcffff31,0 0 14px #99fff4a6}
+.timeline input::-moz-range-track{height:5px;background:linear-gradient(90deg,#506796,#ffbf87,#a2eafa,#ffbf87,#506796)}
+.timeline>div{justify-content:space-between}
+.timeline button{font:13px/1.2 "Avenir Next",Arial,sans-serif;letter-spacing:.02em;color:#96bcc9}
+.weather-options{gap:4px;padding-inline:12px;border-inline:1px solid #a5eee333}
+.weather-options button{font-size:16px;padding:8px 9px;border-radius:6px}
+.weather-options button[aria-pressed=true]{background:#22645f;box-shadow:inset 0 0 0 1px #8effc252;color:#aefcde}
+.weather-options button[aria-pressed=false] span{display:none}
+.roaming .atmosphere{bottom:110px}
+.stage:has(.detail) .atmosphere{bottom:218px}
+.stage .legend{bottom:auto;top:218px;font-variant-numeric:tabular-nums;gap:12px;pointer-events:none;background:#042134d4;border-color:#8ac7cb47;padding:7px 16px}
+.stage .legend span{color:#accedd;font-size:14px}
+.stage .legend b{width:130px;height:7px;background:linear-gradient(90deg,#285bff,#00d6ff,#15f7a0,#ffe442,#ff742f,#ff2856)}
+.stage[data-tab=energy] .legend b{background:linear-gradient(90deg,#27e5ff,#ffd23d,#ff702d)}
+.stage[data-tab=energy] .pin.energy{background:linear-gradient(#413421f2,#111d2cf7);border-color:#ffbc679c}
+.pin.energy:before{background:#ffcb76}
+.pin.energy:after{background:#fff3c3;box-shadow:0 0 12px #ffb430;animation:none}
+.stage[data-tab=people] .pin.people{background:linear-gradient(#113b56ec,#061830f5);border-color:#78cfffaa}
+.pin.people b{color:#b4f4ff}
+.gestures{position:absolute;bottom:186px;right:40px;display:flex;flex-direction:column;gap:8px}
+.gestures button{display:flex;align-items:center;border-radius:8px;border:1px solid #85d4c680;background:#041e31df;color:#eafffc;font-size:18px;gap:10px;padding:9px 14px}
+.gestures kbd{color:#91f6d5;background:#123f52;border-radius:4px;font:600 14px/24px system-ui;text-align:center;width:36px}
+.gestures button:hover,.world[data-motion=jump]~.tour [data-action=jump],.world[data-motion=wave]~.tour [data-action=wave],.world[data-motion=stretch]~.tour [data-action=stretch]{border-color:#9dffdc;background:#196a62}
+.surface-state{position:absolute;bottom:calc(100% + 9px);right:0;font:500 15px/1.45 "PingFang SC",sans-serif;color:#e8fcff;background:#042137df;border-radius:6px;padding:5px 12px;white-space:pre;pointer-events:none}
+.surface-state:empty,.stage:has(.detail) .surface-state,.world[data-weather=clear][data-ice="0.000"][data-snow-cover="0.000"][data-wetness="0.000"]~.atmosphere .surface-state{display:none}
+.stage .legend{top:219px;height:39px}
+.stage[data-tab=people] .pin,.stage[data-tab=energy] .pin{padding:5px 10px;letter-spacing:.035em;font-size:15px}
+.stage[data-tab=people] .pin b,.stage[data-tab=energy] .pin b{font-size:16px}

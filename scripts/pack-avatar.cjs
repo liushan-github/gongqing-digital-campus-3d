@@ -11,7 +11,8 @@ const { createRequire } = require('node:module')
 const { createHash } = require('node:crypto')
 const { strict: assert } = require('node:assert')
 
-const target = 150000
+const ultra = process.argv[4] === '--ultra'
+const target = ultra ? Infinity : 150000
 const MiB = 1024 * 1024
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const moduleDir = process.env.AVATAR_NODE_MODULES
@@ -83,8 +84,8 @@ function skinCheck(root) {
 
 async function main() {
   const [input, output] = process.argv.slice(2)
-  assert(process.argv.length === 4 && [input, output].every(x => /\.glb$/i.test(x)),
-    'Usage: node scripts/pack-avatar.cjs source.glb out.glb')
+  assert((process.argv.length === 4 || (ultra && process.argv.length === 5)) && [input, output].every(x => /\.glb$/i.test(x)),
+    'Usage: node scripts/pack-avatar.cjs source.glb out.glb [--ultra]')
   assert(path.resolve(input) !== path.resolve(output), 'Input and output must be different')
   const source = fs.readFileSync(input)
   assert(source.toString('ascii', 0, 4) === 'glTF' && source.readUInt32LE(4) === 2, 'Expected GLB v2')
@@ -126,6 +127,31 @@ async function main() {
       budget -= getGLPrimitiveCount(p)
     }
   }
+  if(ultra){
+    const {unweld,tangents}=lib('@gltf-transform/functions')
+    const mikk=await import('three/addons/libs/mikktspace.module.js')
+    await mikk.ready
+    for(const part of triangles())part.getAttribute('TANGENT')?.dispose()
+    await doc.transform(unweld(),tangents({ generateTangents:mikk.generateTangents }),weld())
+    const {Vector3}=lib('three')
+    const t=new Vector3(),n=new Vector3()
+    for(const part of triangles()){
+      const a=part.getAttribute('TANGENT').getArray()
+      const b=part.getAttribute('NORMAL').getArray()
+      for(let i=0;i<a.length/4;i++){
+        t.fromArray(a,4*i)
+        n.fromArray(b,3*i).normalize()
+        t.addScaledVector(n,-t.dot(n))
+        if(!(t.lengthSq()>1e-8)){
+          if(Math.abs(n.x)>.86)t.set(0,1,0)
+          else t.set(1,0,0)
+          t.cross(n)
+        }
+        t.normalize().toArray(a,4*i)
+      }
+      assert(a.every(Number.isFinite))
+    }
+  }
   // Restrict quantization to shading data. POSITION would rewrite inverse bind matrices.
   // Meshopt's unfiltered mode preserves the original animation samples and skin weights.
   await doc.transform(reorder({ encoder: MeshoptEncoder, target: 'size', cleanup: false }),
@@ -142,8 +168,8 @@ async function main() {
   })
   // Encode each pass from the original. Budget reductions affect packed maps before face color.
   // Keep KTX2 as-is. For opaque normal and ORM images use 4:4:4 to preserve independent channels.
-  let result
-  for (const [colorSize, mapSize, quality] of [[4096, 2048, 94], [3072, 1536, 92], [2048, 1024, 90]]) {
+  let result=ultra ? await io.writeBinary(doc) : null
+  for (const [colorSize, mapSize, quality] of (ultra ? [] : [[4096, 2048, 94], [3072, 1536, 92], [2048, 1024, 90]])) {
     for (const { texture, color, bytes, type } of images) {
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(type)) continue
       const size = color ? colorSize : mapSize
@@ -181,7 +207,11 @@ async function main() {
     animations: root.listAnimations().map(a => a.getName()), textures: packed.listTextures().map(t =>
       [t.getMimeType(), t.getSize(), listTextureSlots(t)]), sha256: hash(result) }
   console.log(JSON.stringify(report, null, 2))
-  assert(result.byteLength <= 14 * MiB, 'Over 14 MiB. Review geometry seams and texture slots before further reduction.')
+  if(ultra){
+    assert.equal(initial,count())
+    assert.deepEqual(packed.listTextures().map(t=>hash(t.getImage())).sort(),images.map(i=>hash(i.bytes)).sort())
+    assert(packed.listMeshes().every(m=>m.listPrimitives().every(p=>p.getAttribute('TANGENT')?.getType()==='VEC4')))
+  } else assert(result.byteLength <= 14 * MiB, 'Over 14 MiB. Review geometry seams and texture slots before further reduction.')
   fs.mkdirSync(path.dirname(output), { recursive: true })
   fs.writeFileSync(output, result, { flag: 'wx' })
 }

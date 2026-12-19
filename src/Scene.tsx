@@ -1,3 +1,6 @@
+import {Minimap} from './Minimap'
+import {Atmosphere} from './Atmosphere'
+import type {Climate} from './weather'
 import {flushSync} from 'react-dom'
 import {useEffect,useRef,useState} from 'react'
 import {MapPinned,UsersRound,Zap,Plus,Minus,RotateCw,LocateFixed,X,Pause,Play,Tags,ChevronRight,ScanLine,Footprints,Eye,Plane,UserRound,ArrowUp,ArrowLeft,ArrowRight,ArrowDown,ArrowUpFromLine,ArrowDownToLine,CornerUpLeft} from 'lucide-react'
@@ -19,13 +22,14 @@ export function Scene({active,layer,focus,setLayer}:Props){
   const host=useRef<HTMLDivElement>(null),actions=useRef<ReturnType<typeof createWorld>|null>(null)
   const [mode,setMode]=useState<Mode>('orbit'),[labels,setLabels]=useState(true),[holo,setHolo]=useState(false)
   const [paused,setPaused]=useState(matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [failed,setFailed]=useState(false),[warp,setWarp]=useState('')
+  const [failed,setFailed]=useState(false)
+  const [climate,setClimate]=useState<Climate>({weather:'clear',minutes:990})
   const [student,setStudent]=useState<Student>('male')
   const [shown,setShown]=useState<Student>()
   const onShown=(id:Student)=>flushSync(()=>setShown(id))
   const roaming=mode!=='orbit'
-  const state=useRef<View>({mode,labels,holo,paused,layer,active,focus,student,onShown})
-  state.current={mode,labels,holo,paused,layer,active,focus,student,onShown}
+  const state=useRef<View>({mode,labels,holo,paused,layer,active,focus,student,onShown,climate})
+  state.current={mode,labels,holo,paused,layer,active,focus,student,onShown,climate}
   useEffect(()=>{
     if(params.has('fallback')){setFailed(true);return}
     let disposed=false
@@ -36,13 +40,19 @@ export function Scene({active,layer,focus,setLayer}:Props){
     }catch(e){console.error(e);setFailed(true)}
   },[])
   function changeMode(next:Mode){
-    if(next==='orbit'||mode==='orbit')setWarp('')
     focus(undefined);setMode(next)
   }
   useEffect(()=>{
     function key(e:KeyboardEvent){
+      if(e.defaultPrevented)return
       if(e.key==='Escape'&&state.current.mode!=='orbit'&&!state.current.active)changeMode('orbit')
-      if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.target instanceof HTMLSelectElement||failed)return
+      if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.target instanceof HTMLSelectElement||e.target instanceof HTMLInputElement||failed)return
+      if(e.code==='Space'&&(mode==='third'||mode==='first')){
+        if(e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
+        e.preventDefault();actions.current?.perform('jump')
+      }
+      if(e.code==='KeyG')actions.current?.perform('wave')
+      if(e.code==='KeyT')actions.current?.perform('stretch')
       if(e.code==='KeyP')actions.current?.portrait()
       if(e.code==='KeyC'&&mode==='third')setStudent(x=>x==='male'?'female':'male')
       if(e.code==='KeyH')setHolo(v=>!v)
@@ -56,11 +66,15 @@ export function Scene({active,layer,focus,setLayer}:Props){
   function switchLayer(l:Layer){focus(undefined);setLayer(l);setLabels(true);actions.current?.reset()}
   function jump(id:string){
     if(!id)return
-    actions.current?.teleport(id);setWarp(id);focus(undefined)
+    actions.current?.teleport(id);focus(undefined)
   }
   const toggler=<button className="mode-toggle" aria-pressed={holo} onClick={()=>setHolo(!holo)} title="切换全息场景 (H)"><ScanLine size={21}/>{holo?'写实场景':'全息场景'}</button>
   const dirKeys=[['KeyW',ArrowUp,'前进'],['KeyA',ArrowLeft,'左移'],['KeyS',ArrowDown,'后退'],['KeyD',ArrowRight,'右移'],['KeyE',ArrowUpFromLine,'上升'],['KeyQ',ArrowDownToLine,'下降']] as const
-  return <section className={'stage '+(paused?'held ':'')+(roaming?'roaming ':'')+(holo?'hologram':'')} data-tab={layer} aria-label="三维校园">
+  return <section onClick={e=>{
+    // Pointer controls release focus for walking shortcuts. Keyboard users
+    // retain native Space/Enter activation on the focused control.
+    if(roaming&&e.detail>0&&(e.target as Element).closest('button'))host.current?.querySelector('canvas')?.focus({preventScroll:true})
+  }} className={'stage '+(paused?'held ':'')+(roaming?'roaming ':'')+(holo?'hologram':'')} data-tab={layer} aria-label="三维校园">
     <div className="world" ref={host} hidden={failed}/>
     {!failed&&<div className="scene-loading" role="status">正在载入三维校园</div>}
     {failed&&<><img className="poster" src={photo} alt="方案一校园鸟瞰"/><div className="offline"><h2>校园场所一览</h2><p>三维视图暂不可用，可选择场所查看数据</p>
@@ -79,6 +93,7 @@ export function Scene({active,layer,focus,setLayer}:Props){
       <div><span>今日用电</span><b>{fmt(active.energy)} <small>kWh</small></b></div>
       <button aria-label="关闭详情" onClick={()=>focus(undefined)}><X size={21}/></button>
     </div>}
+    {!failed&&<Atmosphere value={climate} onChange={setClimate} paused={paused}/>}
     {!roaming&&<>
       {!failed&&<>
         <div className="instruments">
@@ -92,7 +107,7 @@ export function Scene({active,layer,focus,setLayer}:Props){
         <div className="enter"><button className="mode-toggle" title="人物漫游 (V)" onClick={()=>changeMode('third')}><Footprints size={21}/>人物漫游</button></div>
         <div className="holo-control">{toggler}</div>
       </>}
-      {layer!=='overview'&&!active&&!failed&&<div className="legend"><i/>{layer==='people'?'场所人数':'今日用电'}　低 <b/> 高</div>}
+      {layer!=='overview'&&!active&&!failed&&<div className="legend"><i/>{layer==='people'?'人流热力':'用电管网'} <span>{fmt(Math.min(...sites.map(s=>s[layer])))}</span> <b/> {fmt(Math.max(...sites.map(s=>s[layer])))} {layer==='people'?'人':'kWh'}</div>}
       <nav className="layers" aria-label="场景图层">{layers.map(([id,name,Icon])=><button key={id} aria-pressed={id===layer} onClick={()=>switchLayer(id)}><Icon size={21}/>{name}</button>)}</nav>
     </>}
     <aside className="tour" hidden={!roaming||failed}>
@@ -100,6 +115,7 @@ export function Scene({active,layer,focus,setLayer}:Props){
         <button onClick={()=>changeMode('orbit')}><CornerUpLeft/>退出漫游</button><i/>
         {modes.map(([id,name,Icon])=><button key={id} aria-pressed={id===mode} onClick={()=>changeMode(id)}><Icon/>{name}</button>)}<i/>
         {toggler}
+        <button title={paused?'播放动效':'暂停动效'} aria-label={paused?'播放动效':'暂停动效'} onClick={()=>setPaused(!paused)}>{paused?<Play/>:<Pause/>}</button>
       </nav>
       {mode==='third'&&<div className="characters" role="group" aria-label="漫游角色">
         {(['male','female'] as const).map(id=><button key={id} data-student={id} aria-pressed={id===shown} title="切换角色 (C)" onClick={()=>{actions.current?.retry(id);setStudent(id)}}>
@@ -109,22 +125,11 @@ export function Scene({active,layer,focus,setLayer}:Props){
         <span role="status" className="avatar-loading">正在载入{student==='male'?'男生':'女生'}模型</span>
         <span role="alert" className="avatar-error">模型载入失败，点角色重试</span>
       </div>}
-      <div className="mini">
-        <div className="minimap">
-          <svg viewBox="0 0 164 170"><rect width="164" height="170" fill="#0d353c"/>
-            <path d="M0 79H62V134H0Z" fill="#247190"/>
-            <path d="M82 100V152 M26 97H147 M100 27V144 M21 71H139 M27 144H147 M51 36H144 M88 120H100" stroke="#709a9b" strokeWidth="2.2" fill="none"/>
-            <rect x="36" y="21" width="28" height="44" rx="13" fill="#376852" stroke="#db937e" strokeWidth="3"/>
-            {sites.map(s=><g key={s.id} onClick={()=>jump(s.id)}>
-              <rect x={82+s.x*.32-s.radius*.32} y={85+s.z*.32-3} width={s.radius*.64} height={6} fill={warp===s.id?'#ffc567':'#67c1b2'}/>
-              <title>{s.name}</title></g>)}
-            <path d="M103 105h24 M103 113h24 M102 114h3 M71 102v32" stroke="#80b0aa" strokeWidth="4"/>
-          </svg><b className="map-person"/>
-        </div>
-        <select aria-label="漫游地点" value={warp} onChange={e=>{jump(e.target.value);e.currentTarget.blur()}}>
-          <option value="" disabled>快速到达</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-      </div>
+      {mode!=='fly'&&<div className="gestures" role="group" aria-label="人物动作">
+        {([['jump','跳跃','空格'],['wave','挥手','G'],['stretch','伸展','T']] as const).slice(0,mode==='first'?1:3).map(([id,label,key])=>
+          <button data-action={id} aria-label={label} key={id} onClick={e=>{actions.current?.perform(id);e.currentTarget.blur()}}><kbd>{key}</kbd>{label}</button>)}
+      </div>}
+      <Minimap onVisit={jump}/>
       <div className="guide"><kbd>W A S D</kbd> 移动　 拖动转向　 <kbd>Shift</kbd> 加速　 {mode==='fly'?<><kbd>Q / E</kbd> 降低 / 升高　</>:<><kbd>V</kbd> 切换人称　</>}<kbd>Esc</kbd> 返回</div>
       <div className="pad">{dirKeys.slice(0,mode==='fly'?6:4).map(([key,Icon,name])=><button key={key} aria-label={name}
         onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);actions.current?.press(key,true)}}

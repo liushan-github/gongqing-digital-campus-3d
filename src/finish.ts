@@ -1,0 +1,162 @@
+// Metric UV projections keep the grain and masonry scale consistent between
+// Blender's long wall strips, narrow piers and bevelled corners.
+export const wallUV=/* glsl */`
+  vec3 axis=abs(normalize(mat3(modelMatrix)*objectNormal));
+  vec2 wallPlane=axis.y>.74?vCampus.xz:vec2(axis.x>.74?vCampus.z:vCampus.x,-vCampus.y);
+  #ifdef USE_MAP
+    #ifdef BRICK
+      vMapUv=wallPlane*.81;
+    #else
+      vMapUv=wallPlane*.412;
+    #endif
+  #endif
+  #ifdef USE_NORMALMAP
+    vNormalMapUv=vMapUv;
+  #endif
+  #ifdef USE_ROUGHNESSMAP
+    vRoughnessMapUv=vMapUv;
+  #endif
+`
+
+export const finishRoughness=/* glsl */`
+  #if defined(ROAD) || defined(PAVING)
+    vec2 poolUv=vCampus.xz;
+    float poolMask=smoothstep(-.24,.26,breeze(poolUv*.53)+.46*breeze(poolUv*2.7));
+    roughnessFactor=mix(roughnessFactor,.18+.24*poolMask-.14*puddles,max(wetness,ice));
+    diffuseColor.rgb*=1.-wetness*(.48-.11*poolMask);
+  #endif
+  #if defined(WALL) || defined(BRICK)
+    roughnessFactor=clamp(roughnessFactor+.07-wetness*.19,.32,.96);
+  #endif
+`
+
+export const finishLight=/* glsl */`
+  #if defined(WALL) || defined(BRICK)
+    {
+      vec2 m=vMapUv;
+      float drift=breeze(m*.58)+.38*breeze(m*1.78);
+      float runOff=breeze(m*vec2(24.,.97));
+      float dirt=(1.-smoothstep(.12,.95+drift*.41,wp.y))*.29;
+      float patina=1.+drift*.17+runOff*(.055+.08*wetness)-dirt;
+      #ifdef WALL
+        // Hairline joints, a recessed bevel and a thin sun-facing edge.
+        vec2 q=m*vec2(2.05,3.42);
+        vec2 gap=abs(fract(q+.5)-.5);
+        vec2 aa=max(fwidth(q),vec2(.001));
+        vec2 seam=(1.-smoothstep(vec2(.002),aa*.84+.007,gap))*(1.-smoothstep(vec2(.024),vec2(.28),aa));
+        vec2 panel=floor(q);
+        float variation=hash21(panel);
+        float joint=max(seam.x,seam.y);
+        patina*=1.+(variation-.5)*.053-.27*joint;
+        patina+=.037*(1.-smoothstep(.002,.04,gap.y))*step(.5,fract(q.y))*(1.-smoothstep(.02,.13,aa.y));
+        outgoingLight*=vec3(1.92,2.01,2.11);
+      #else
+        outgoingLight*=vec3(1.68,1.52,1.37);
+      #endif
+      outgoingLight*=patina*(1.-wetness*.085);
+    }
+  #endif
+  #ifdef ROOF
+    {
+      float stain=breeze(wp.xz*.34)+.48*breeze(wp.xz*1.8);
+      outgoingLight*=1.21+.45*stain;
+    }
+  #endif
+  #ifdef GLASS_PANE
+    {
+      // The specular lobe stays live, even when the room behind it goes dark.
+      vec3 sight=normalize(cameraPosition-wp);
+      vec3 planeNormal=inverseTransformDirection(normal,viewMatrix);
+      vec3 reflectedRay=reflect(-sight,planeNormal);
+      float fresnel=pow(1.-clamp(dot(planeNormal,sight),0.,1.),3.);
+      float warm=smoothstep(.052,.32,diffuseColor.r-diffuseColor.b);
+      float tint=hash21(floor(vec2((wp.x+wp.z)*.24,wp.y*.273)));
+      float room=.04+.10*daylight+lampStrength*(1.69+1.07*tint);
+      outgoingLight=outgoingLight*(.72+.26*tint)+diffuseColor.rgb*warm*room;
+      float skyMask=smoothstep(-.21,.38,reflectedRay.y);
+      float steel=smoothstep(.37,.48,diffuseColor.b);
+      vec3 glazing=mix(vec3(.011,.026,.026),vec3(.12,.236,.33),skyMask);
+      outgoingLight+=glazing*(daylight+.045)*(.52+.87*fresnel)*(1.-steel*.83)*(1.-warm*.65);
+      outgoingLight*=.76+.24*smoothstep(.0,.18,1.-vMapUv.y);
+    }
+  #endif
+  #ifdef LUMINAIRE
+    outgoingLight-=totalEmissiveRadiance*(.94-lampStrength*1.13);
+  #endif
+  #ifdef AURA
+    diffuseColor.a*=lampStrength*.86;
+  #endif
+  #if defined(PAVING) || defined(ROAD)
+    if(max(wetness,ice)>.001){
+      #ifndef STANDARD
+        float poolMask=smoothstep(-.24,.26,breeze(wp.xz*.53)+.46*breeze(wp.xz*2.7));
+      #endif
+      vec3 viewRay=normalize(cameraPosition-wp);
+      vec4 mirrored=mirrorVP*vec4(wp,1.);
+      vec2 uv=mirrored.xy/mirrored.w*.5+.5;
+      vec2 pixel=wp.xz*9.;
+      float grain=breeze(pixel)+.49*breeze(pixel*2.61);
+      vec2 distortion=vec2(grain,breeze(pixel*.55))*(.005+.021*poolMask);
+      // Macro grade, micro-relief and a shallow crown across the main avenue.
+      float lowSpot=poolMask*.56+.20+breeze(wp.xz*.25)*.34+grain*.052;
+      #ifdef ROAD
+        if(abs(wp.x)<8.&&wp.z>36.)lowSpot+=.096-.27*pow(abs(wp.x)/8.,3.);
+      #endif
+      float edgeLevel=.12+.51*max(puddles,ice);
+      float standing=(1.-smoothstep(edgeLevel-.025,edgeLevel+.025,lowSpot))*smoothstep(.0,.26,max(puddles,ice));
+      float drops=0.;
+      if(rain>.01&&length(cameraPosition-wp)<53.){
+        vec2 cell=wp.xz*1.91;
+        float seed=hash21(floor(cell));
+        float t=fract(clockSec*(1.32+seed*.82)+seed*4.);
+        float d=length(fract(cell)-.5+vec2(sin(seed*43.),cos(seed*43.))*.23);
+        drops=(1.-smoothstep(.004,.036,abs(d-t*.3)))*(1.-t)*(.16+.84*standing)*rain;
+        distortion.y+=drops*.015;
+      }
+      vec3 reflection=texture2D(mirrorMap,clamp(uv+distortion*(1.-.78*standing),.003,.997)).rgb;
+      float edge=pow(1.-clamp(viewRay.y,.0,1.),3.);
+      float strength=(.035+.12*edge)*wetness+(.23+.47*edge)*standing;
+      float perimeter=1.-smoothstep(.0,.018,abs(edgeLevel-lowSpot));
+      outgoingLight=mix(outgoingLight,reflection*vec3(.76,.87,.95),strength);
+      outgoingLight+=perimeter*puddles*vec3(.026,.036,.046)*(.2+daylight);
+      outgoingLight+=vec3(.24,.36,.46)*ice*standing*(.35+.57*grain)*(.13+daylight);
+      outgoingLight+=drops*wetness*vec3(.065,.08,.094)*(.15+.85*daylight);
+    }
+  #endif
+  #if !defined(LAKE) && !defined(AURA) && !defined(GLASS_PANE)
+    if(snowCover>.001){
+      vec3 axisSnow=inverseTransformDirection(normal,viewMatrix);
+      float slope=axisSnow.y;
+      float coat=smoothstep(.25,.93,slope);
+      float drift=breeze(wp.xz*.67)+.49*breeze(wp.xz*2.9);
+      float snowAmount=coat*clamp(.91+drift*.4,.55,1.);
+      #ifdef ROAD
+        // Wheel tracks follow the centre lines and stop at cross streets.
+        float route=abs(wp.x)<8.&&wp.z>35.?wp.x:abs(wp.x-57.)<4.5?wp.x-57.:wp.z;
+        float driftX=route+.038*sin(wp.z*.88)+drift*.069;
+        float tyreMask=1.-smoothstep(.07,.17,abs(mod(driftX+1.35,2.7)-1.35));
+        snowAmount*=clamp(.68+.49*drift-.47*tyreMask,.06,.98);
+      #endif
+      #ifdef CANOPY
+        snowAmount=smoothstep(-.26,.38,vLocal.y)*(.39+.24*drift);
+      #endif
+      #if defined(FOLIAGE) || defined(HEDGE)
+        snowAmount=clamp(.08+.62*coat+.25*drift,0.,.86);
+      #endif
+      if(wp.y<.17){
+        // Partial shelter close to trunks and walls. Coat the edges last.
+        snowAmount*=1.-groundLight.r*.47;
+        #if defined(ROAD) || defined(LAWN) || defined(PAVING)
+          vec2 imprint=(wp.xz-trackCentre)*vec2(.0625,-.0625)+.5;
+          if(max(abs(imprint.x-.5),abs(imprint.y-.5))<.498)
+            snowAmount*=1.-.79*texture2D(soleMap,imprint).a;
+        #endif
+      }
+      float lit=dot(outgoingLight,vec3(.23,.72,.05));
+      vec3 frost=vec3(.76,.865,.97)*(.043+.39*daylight+min(.73,sqrt(max(.0,lit)))*.69);
+      frost*=1.-groundLight.r*closeGround*.61;
+      float snowLine=smoothstep(.0,.80,snowCover+.25*drift-.11);
+      outgoingLight=mix(outgoingLight,frost,snowAmount*(.45*snowCover+.55*snowLine));
+    }
+  #endif
+`

@@ -1,9 +1,9 @@
 {
   "view": "默认视角，整屏 RGB 每通道 0 至 255，含新增的漫游与全息控件",
   "source": "6cfec8bffad15178b27b5fb90e64f172863262d861be17d88e2dcb07f500c1e6",
-  "runtime": "2561b25e3f03aacbddf596b68324afd7edfaf9807309b94d512fcc6501509164",
-  "singleFile": "2a179e42c6570b17c49a5a7f2af607099fa5c9943923bb6047c6fb0ae5600052",
-  "testedAt": "2026-12-20T03:08:07+08:00",
+  "runtime": "63afa275a06cc4500cca24f633aa4ec84b7704b01eb5d0815c0f9f97e9e6a769",
+  "singleFile": "2271198e9d357f715110378fcd30e028dcf249035dcebec48724fbf076c85714",
+  "testedAt": "2026-12-20T03:43:27+08:00",
   "screen": {
     "rectangle": [
       0,
@@ -11,11 +11,11 @@
       1920,
       1080
     ],
-    "meanAbsoluteErrorRGB": 12.5306,
+    "meanAbsoluteErrorRGB": 13.1499,
     "rmsByChannel": [
-      29.1964,
-      25.3292,
-      27.6456
+      32.3956,
+      27.5269,
+      27.723
     ]
   },
   "center": {
@@ -25,11 +25,11 @@
       1405,
       916
     ],
-    "meanAbsoluteErrorRGB": 36.2115,
+    "meanAbsoluteErrorRGB": 37.1277,
     "rmsByChannel": [
-      51.1474,
-      43.8589,
-      48.124
+      55.585,
+      46.3856,
+      46.9214
     ]
   },
   "slots": {
@@ -40,11 +40,11 @@
         1920,
         106
       ],
-      "meanAbsoluteErrorRGB": 0.3471,
+      "meanAbsoluteErrorRGB": 0.3604,
       "rmsByChannel": [
-        7.8951,
-        4.1792,
-        4.0122
+        8.2615,
+        4.1821,
+        4.1607
       ]
     },
     "profile": {
@@ -54,11 +54,11 @@
         426,
         391
       ],
-      "meanAbsoluteErrorRGB": 0.1342,
+      "meanAbsoluteErrorRGB": 0.1184,
       "rmsByChannel": [
-        0.5027,
-        0.4986,
-        0.5152
+        0.4944,
+        0.4108,
+        0.3567
       ]
     },
     "teaching": {
@@ -68,11 +68,11 @@
         426,
         727
       ],
-      "meanAbsoluteErrorRGB": 0.1647,
+      "meanAbsoluteErrorRGB": 0.1584,
       "rmsByChannel": [
-        0.4903,
-        0.5525,
-        0.8918
+        0.4756,
+        0.5154,
+        0.8512
       ]
     },
     "flow": {
@@ -82,11 +82,11 @@
         426,
         1056
       ],
-      "meanAbsoluteErrorRGB": 0.1792,
+      "meanAbsoluteErrorRGB": 0.1712,
       "rmsByChannel": [
-        0.5892,
-        0.4592,
-        0.6018
+        0.5658,
+        0.3995,
+        0.5023
       ]
     },
     "energy": {
@@ -96,11 +96,11 @@
         1896,
         439
       ],
-      "meanAbsoluteErrorRGB": 0.1627,
+      "meanAbsoluteErrorRGB": 0.1756,
       "rmsByChannel": [
-        0.8053,
-        0.6249,
-        0.8235
+        1.0944,
+        0.7384,
+        0.7295
       ]
     },
     "library": {
@@ -110,11 +110,11 @@
         1896,
         745
       ],
-      "meanAbsoluteErrorRGB": 0.1899,
+      "meanAbsoluteErrorRGB": 0.1915,
       "rmsByChannel": [
-        0.9038,
-        0.7709,
-        0.7439
+        1.0753,
+        0.8433,
+        0.7634
       ]
     },
     "services": {
@@ -124,11 +124,11 @@
         1896,
         1056
       ],
-      "meanAbsoluteErrorRGB": 0.1957,
+      "meanAbsoluteErrorRGB": 0.2038,
       "rmsByChannel": [
-        0.6845,
-        0.5196,
-        0.6609
+        0.8753,
+        0.574,
+        0.6408
       ]
     }
   }

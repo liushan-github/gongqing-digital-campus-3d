@@ -50,8 +50,10 @@ try{
  }
  await click('.tourbar button:first-child')
  await click('.layers button:nth-child(2)')
+ await page.waitForSelector('.world[data-layer=people][data-settled=true]')
  await shot('people')
  await click('.layers button:nth-child(3)')
+ await page.waitForSelector('.world[data-layer=energy][data-settled=true]')
  await shot('energy')
  await click('.locate')
  await shot('library',2000)

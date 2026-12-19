@@ -32,7 +32,7 @@
     {
       "key": "scene",
       "label": "三维场景",
-      "hint": "方案一相机投影纹理及无 WebGL 时的降级画面"
+      "hint": "无 WebGL 时的降级画面"
     },
     {
       "key": "environment",
@@ -100,6 +100,42 @@
       "file": "gongqing-campus-forest.png",
       "width": 1024,
       "height": 512
+    },
+    "wall-normal": {
+      "folder": "environment",
+      "file": "gongqing-campus-wall-normal.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "wall-roughness": {
+      "folder": "environment",
+      "file": "gongqing-campus-wall-roughness.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "brick-diffuse": {
+      "folder": "environment",
+      "file": "gongqing-campus-brick-diffuse.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "brick-normal": {
+      "folder": "environment",
+      "file": "gongqing-campus-brick-normal.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "brick-roughness": {
+      "folder": "environment",
+      "file": "gongqing-campus-brick-roughness.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "road-roughness": {
+      "folder": "environment",
+      "file": "gongqing-campus-road-roughness.jpg",
+      "width": 1024,
+      "height": 1024
     }
   }
 }

@@ -1,3 +1,4 @@
+import {skyFragment,skyPaint} from './weather'
 import * as T from 'three'
 import {loadGLB} from './walker'
 import maple from '../model/environment/sugar-maple-lod2.glb?url'
@@ -5,6 +6,7 @@ import ginkgo from '../model/environment/ginkgo-tree-lod2.glb?url'
 import tree from '../model/environment/plane-tree-lod2.glb?url'
 import {textureURL} from './resources'
 import type {Effects} from './materials'
+import {plantMotion} from './botany'
 
 export function vegetation(){
   const loader=new T.TextureLoader()
@@ -14,7 +16,7 @@ export function vegetation(){
   foliage.repeat.x=maple.repeat.x=.5;maple.offset.x=.5
   return {oak:foliage,linden:maple}
 }
-export function skyDome(){
+export function skyDome(fx:Effects){
   const skyTex=new T.TextureLoader().load(textureURL('dusk'))
   skyTex.colorSpace=T.SRGBColorSpace
   const dome=new T.Mesh(new T.SphereGeometry(1180,80,48),new T.MeshBasicMaterial({map:skyTex,fog:false,color:0xd6e4ff,side:T.BackSide}))
@@ -22,11 +24,9 @@ export function skyDome(){
   // Only sample sky above the photographed horizon. Sky below the skyline
   // fades into aerial haze as the pilot climbs.
   dome.material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-      vec2 coord=vec2(vMapUv.x,.537+max(0.,vMapUv.y-.5)*.89);
-      vec3 clouds=texture2D(map,coord).rgb;
-      diffuseColor.rgb*=mix(vec3(.47,.55,.65),clouds,smoothstep(.45,.54,vMapUv.y));
-    `)
+    Object.assign(shader.uniforms,fx.u)
+    shader.vertexShader='varying vec3 worldRay;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n worldRay=mat3(modelMatrix)*position;')
+    shader.fragmentShader=skyFragment+shader.fragmentShader.replace('#include <map_fragment>',skyPaint)
   }
   return dome
 }
@@ -52,30 +52,69 @@ export function horizon(fx:Effects){
 }
 export async function avenue(renderer:T.WebGLRenderer,fx:Effects,trees:number[][]){
   const group=new T.Group()
+  group.name='行道树和庭院树'
   for(const [index,path] of [tree,ginkgo,maple].entries()){
-    group.add(await species(renderer,fx,path,trees.filter(a=>(a[4]||0)===index)))
+    const points=trees.filter(a=>(a[4]||0)===index)
+    if(points.length)group.add(await species(renderer,fx,path,points,index))
   }
   return group
 }
-async function species(renderer:T.WebGLRenderer,fx:Effects,path:string,trees:number[][]){
+
+async function species(renderer:T.WebGLRenderer,fx:Effects,path:string,trees:number[][],index:number){
   const {scene}=await loadGLB(renderer,path)
   scene.updateMatrixWorld(true)
   const bounds=new T.Box3().setFromObject(scene,true),height=bounds.max.y-bounds.min.y
-  const group=new T.Group(),p=new T.Object3D()
+  const group=new T.Group(),p=new T.Object3D(),tx=new T.Matrix4(),tone=new T.Color()
+  const anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),4)
+  // Use a single transform per tree, including its bark and leaf submeshes.
+  const instances=trees.map(([x,z,h,angle])=>{
+    const seed=Math.sin(x*8.81+z*19.56+angle*3.11)
+    const crown=Math.cos(3.71*angle+z*.79)
+    const warmth=Math.sin(x*.35+z*.31)*.61+seed*.39
+    const scale=h/height
+    p.position.set(x,-.10-bounds.min.y*scale,z)
+    p.rotation.y=angle
+    p.scale.set((1.047+.107*crown)*scale,scale,(1.08+.13*seed)*scale)
+    p.updateMatrix()
+    return {matrix:p.matrix.clone(),seed,warmth}
+  })
   scene.traverse(o=>{
-    if(!(o instanceof T.Mesh)||/autumn|grate/.test(o.name+' '+o.parent?.name))return
+    if(!(o instanceof T.Mesh))return
     const src=o.material as T.MeshStandardMaterial
-    const m=fx.prepare(new T.MeshLambertMaterial({map:src.map,side:src.side,alphaTest:src.alphaTest,color:src.alphaTest?0xfaf6de:0xb1a393}),0,src.alphaTest?'foliage':'')
-    const mesh=new T.InstancedMesh(o.geometry,m,trees.length)
+    if(/autumn|grate/.test(o.name+' '+o.parent?.name)){
+      src.dispose()
+      return
+    }
+    const leaf=src.alphaTest>0
+    for(const map of [src.map,src.normalMap])if(map)map.anisotropy=anisotropy
+    const options={
+      map:src.map,normalMap:src.normalMap,side:src.side,
+      vertexColors:!!o.geometry.getAttribute('color'),
+      normalScale:src.normalScale.clone().multiplyScalar(leaf ? .64 : index===0 ? 1.78 : .81)
+    }
+    const mat=leaf
+      ?fx.prepare(new T.MeshLambertMaterial({...options,alphaTest:.30,alphaToCoverage:true}),0,'foliage')
+      :fx.prepare(new T.MeshStandardMaterial({...options,roughness:.92,metalness:0,envMapIntensity:.44}))
+    plantMotion(mat,fx,leaf?'leaf':'bark')
+    const mesh=new T.InstancedMesh(o.geometry,mat,instances.length)
+    mesh.name=['悬铃木','银杏','糖枫'][index]+' / '+o.name
     mesh.castShadow=true;mesh.receiveShadow=true
-    trees.forEach(([x,z,h,angle],i)=>{
-      const tone=.85+.15*Math.sin(angle*12+z)
-      mesh.setColorAt(i,new T.Color(.82+tone*.27,tone,.64+tone*.25))
-      p.position.set(x,-.06-bounds.min.y*h/height,z);p.rotation.y=angle;p.scale.set(1.08*h/height,h/height,1.08*h/height);p.updateMatrix()
-      mesh.setMatrixAt(i,new T.Matrix4().multiplyMatrices(p.matrix,o.matrixWorld))
+    instances.forEach(({matrix,seed,warmth},i)=>{
+      // Cool, olive and warm crowns share a texture, retaining its local veins
+      // and the original occlusion channel instead of using flat tinting.
+      if(!leaf){
+        const value=(index===0 ? .44 : .89)+.086*seed
+        tone.setRGB(value*.99,value*.96,value*.93)
+      }else if(index===1){
+        tone.setRGB(.64+warmth*.26,.86+.12*seed,.99-.14*warmth)
+      }else{
+        tone.setRGB(1.04+warmth*.35,1.15+.16*seed,1.49-.40*warmth)
+      }
+      mesh.setColorAt(i,tone)
+      mesh.setMatrixAt(i,tx.multiplyMatrices(matrix,o.matrixWorld))
     })
     group.add(mesh)
-    src.normalMap?.dispose();src.dispose()
+    src.dispose()
   })
   return group
 }

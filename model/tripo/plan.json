@@ -60,10 +60,10 @@
       },
       "runtime": {
         "file": "model/tripo/male/student.glb",
-        "inputBytes": 21343120,
-        "outputBytes": 6132428,
-        "inputTriangles": 149950,
-        "triangles": 149950,
+        "inputBytes": 30276736,
+        "outputBytes": 18467616,
+        "inputTriangles": 362996,
+        "triangles": 362996,
         "bones": [
           66
         ],
@@ -76,25 +76,25 @@
           [
             "image/jpeg",
             [
-              2048,
-              2048
+              4096,
+              4096
             ],
             [
               "metallicRoughnessTexture"
             ]
           ],
           [
-            "image/jpeg",
+            "image/png",
             [
-              2048,
-              2048
+              4096,
+              4096
             ],
             [
               "normalTexture"
             ]
           ],
           [
-            "image/webp",
+            "image/jpeg",
             [
               4096,
               4096
@@ -104,7 +104,14 @@
             ]
           ]
         ],
-        "sha256": "9041d7e2bbfafc580213e62b9c5854a2c315b1208ef9f17def1d3189da1d2ef4"
+        "sha256": "daaf2def5b54bf5c5c51b3957d0aacf73b7d1fc8bccde8f51beb7ef32fa539bd",
+        "textureSource": "Tripo Ultra",
+        "tangents": "MikkTSpace",
+        "proceduralActions": [
+          "jump",
+          "wave",
+          "stretch"
+        ]
       },
       "highResolution": {
         "file": "model/tripo/raw/male-final.glb",
@@ -174,10 +181,10 @@
       },
       "runtime": {
         "file": "model/tripo/female/student.glb",
-        "inputBytes": 23345416,
-        "outputBytes": 6400556,
-        "inputTriangles": 149966,
-        "triangles": 149966,
+        "inputBytes": 33166116,
+        "outputBytes": 21273524,
+        "inputTriangles": 368983,
+        "triangles": 368983,
         "bones": [
           66
         ],
@@ -190,25 +197,25 @@
           [
             "image/jpeg",
             [
-              2048,
-              2048
+              4096,
+              4096
             ],
             [
               "metallicRoughnessTexture"
             ]
           ],
           [
-            "image/jpeg",
+            "image/png",
             [
-              2048,
-              2048
+              4096,
+              4096
             ],
             [
               "normalTexture"
             ]
           ],
           [
-            "image/webp",
+            "image/jpeg",
             [
               4096,
               4096
@@ -218,7 +225,14 @@
             ]
           ]
         ],
-        "sha256": "1d179d1c97a6202c7facf7acb2e0ae147783feed4d20d540451667fe39259255"
+        "sha256": "39b5a27268d0ca8e38c9e33c76cb7302c55691912b1e8e799526f089976e16ea",
+        "textureSource": "Tripo Ultra",
+        "tangents": "MikkTSpace",
+        "proceduralActions": [
+          "jump",
+          "wave",
+          "stretch"
+        ]
       },
       "highResolution": {
         "file": "model/tripo/raw/female-final.glb",

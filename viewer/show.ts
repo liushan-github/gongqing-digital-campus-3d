@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
-import {loadWalker} from '../src/walker'
+import {loadWalker,actionSeconds} from '../src/walker'
 import {glow} from '../src/surfaces'
 
 const $=(sel:string)=>document.querySelector<HTMLElement>(sel)!
@@ -23,6 +23,7 @@ async function start(){
     return m
   })
   let role=0,motion=0,paused=false,close=false,back=false,wire=false
+  const gestures=['jump','wave','stretch'] as const
   const pressed=(b:HTMLElement,on:boolean)=>b.setAttribute('aria-pressed',String(on))
   function layout(){
     let total=0
@@ -33,12 +34,12 @@ async function start(){
       body.rotation.y=(back?Math.PI:0)+(role?0:(i?-.15:.15))
       if(visible)total+=tris
     })
-    $('#spec').textContent=total.toLocaleString('en-US')+' 三角面　·　4K 底色贴图'
+    $('#spec').textContent=total.toLocaleString('en-US')+' 三角面　·　4K 底色、法线与粗糙度贴图'
     const w=innerWidth,h=innerHeight
     renderer.setSize(w,h)
     camera.aspect=w/h;camera.updateProjectionMatrix()
-    const y=close?(role===1?1.54:1.44):.87
-    const span=close?(role?.57:.83):2.15
+    const y=close?(role===1?1.54:1.44):motion>=3?1.09:.87
+    const span=close?(role?.57:.83):motion>=3?2.67:2.15
     const height=Math.max(span*(w<=870?1.37:1),(role?.79:close?1.4:2)/camera.aspect)
     controls.target.set(0,y,0)
     camera.position.set(0,y+(close?.03:.17),height/2/Math.tan(13*Math.PI/180))
@@ -54,8 +55,16 @@ async function start(){
   }
   bind('role',i=>{role=i;layout()})
   bind('motion',(i,b)=>{
-    if(i===3)paused=!paused
-    else {motion=i;paused=false}
+    if(b.id==='pause')paused=!paused
+    else {
+      motion=i;paused=false
+      for(const actor of actors)actor.sync()
+      if(i>=3){
+        close=false
+        for(const actor of actors)actor.action(gestures[i-3])
+      }
+      layout()
+    }
     $('#pause').textContent=paused?'继续':'暂停';pressed($('#pause'),paused)
   })
   bind('view',(i,b)=>{
@@ -75,7 +84,12 @@ async function start(){
   let last=0
   renderer.setAnimationLoop(t=>{
     const dt=Math.min((t-last)/1000,.08);last=t
-    for(const a of actors)a.step(motion!==0,motion===2,paused?0:dt)
+    for(const [i,a] of actors.entries()){
+      const g=gestures[motion-3]
+      if(g&&actionSeconds[g]&&!a.phase().action)a.action(g)
+      a.step(motion===1||motion===2,motion===2,paused?0:dt)
+      shadows[i].material.opacity=.95-.89*a.lift()
+    }
     controls.update();renderer.render(world,camera)
     document.body.dataset.state=[role,motion,paused,close,back,wire].join()
   })

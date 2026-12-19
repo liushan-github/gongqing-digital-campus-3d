@@ -1,0 +1,102 @@
+.tour .mini {
+  position:absolute;
+  left:36px;
+  bottom:34px;
+  width:274px;
+  padding:0 10px 10px;
+  border:1px solid #528887;
+  border-radius:13px;
+  background:linear-gradient(136deg,#0a3039f7,#041e2df7 72%);
+  box-shadow:0 12px 32px #02141c54,inset 0 1px #caffea14;
+  color:#e2fcf1;
+  user-select:none;
+  font-size:16px;
+  transition:width .18s ease-out;
+}
+.tour .mini[data-expanded=true]{width:478px}
+.mini-heading,.mini-heading button,.mini-travel{display:flex;align-items:center}
+.mini-heading{height:44px;gap:8px;padding-left:3px;letter-spacing:.06em;font-weight:550}
+.mini-heading>svg,.mini-travel>svg:first-child{color:#7bf1c4}
+.mini-heading button{
+  margin-left:auto;
+  gap:10px;
+  justify-content:center;
+  min-width:64px;
+  height:34px;
+  border-radius:6px;
+  color:#cbebdf;
+}
+.mini-heading button:hover,.mini-heading button:focus-visible{color:#a9ffdb;background:#195054}
+.mini-heading kbd{
+  border:1px solid #538480;
+  color:#b1dad2;
+  border-radius:4px;
+  padding:1px 5px;
+  font:600 12px/15px Arial,sans-serif;
+}
+.minimap{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  width:100%;
+  aspect-ratio:1;
+  border-radius:7px;
+  background:#103e36;
+}
+.minimap:after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  box-shadow:inset 0 0 0 1px #7ed8c83b,inset 0 0 19px #041c28a8;
+}
+.minimap>svg{display:block;width:100%;height:100%}
+.minimap .map-person{
+  transform-box:view-box;
+  transform-origin:0 0;
+  transform:translate(267.6px,385px);
+  pointer-events:none;
+}
+.mini[data-expanded=true] .map-pointer{transform:scale(.75)}
+.map-point{outline:none;cursor:pointer;touch-action:manipulation}
+.map-point circle{pointer-events:none}
+.map-point .map-dot{fill:#58e8ba;stroke:#073234;stroke-width:3.6}
+.map-point .map-halo{stroke:#94ffe4;stroke-width:2.6;fill:#0b3e43;opacity:0}
+.map-point text,.map-scale text{
+  font:600 26px/1 "PingFang SC","Microsoft YaHei",sans-serif;
+  fill:#f1fff9;
+  stroke:#082c2d;
+  stroke-width:6.2;
+  stroke-linejoin:round;
+  paint-order:stroke fill;
+  pointer-events:bounding-box;
+}
+.mini[data-expanded=true] .map-point text{font-size:19.4px;stroke-width:5}
+.map-point[aria-pressed=true] .map-halo,.map-point:hover .map-halo,.map-point:focus-visible .map-halo{opacity:1}
+.map-point[aria-pressed=true] text,.map-point:hover text,.map-point:focus-visible text{fill:#95ffe2;stroke:#021f25}
+.map-point[aria-pressed=true] .map-dot,.map-point:hover .map-dot{fill:#d8ffec}
+.map-point:focus-visible .map-halo{stroke:#fff1ab;stroke-width:4}
+.map-compass,.map-scale,.map-scale text{pointer-events:none}
+.map-scale text{font:600 22px Arial,sans-serif;fill:#d7f5e7;stroke-width:5}
+.map-scale path{fill:none;stroke:#d7f5e7;stroke-width:3}
+.mini[data-expanded=true] .map-scale text{font-size:17px}
+.mini-travel{position:relative;margin-top:9px}
+.mini-travel>svg{position:absolute;pointer-events:none;z-index:1;left:12px}
+.mini-travel>svg:last-child{left:auto;right:11px;color:#a9d3c9}
+.mini-travel select{
+  cursor:pointer;
+  appearance:none;
+  width:100%;
+  height:40px;
+  padding:0 38px;
+  border-radius:7px;
+  border:1px solid #396466;
+  color:#e1f9ee;
+  background:#103a42;
+  font:inherit;
+  letter-spacing:.045em;
+}
+.mini-travel select:hover,.mini-travel select:focus-visible{border-color:#6cd7b3;background:#174950}
+.mini-travel select:focus-visible{outline:2px solid #ffdf98;outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.tour .mini{transition:none}}

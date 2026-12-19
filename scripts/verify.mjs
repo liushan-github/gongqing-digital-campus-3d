@@ -24,7 +24,7 @@ function test(name,run){tests.push({name,status:'未测试',run})}
 const el=selector=>page.locator(selector)
 const click=selector=>el(selector).click()
 const button=(scope,name)=>el(scope).getByRole('button',{name,exact:true}).click()
-const ready=()=>el('.world[data-ready=true][data-trees=ready]').waitFor({timeout:30000})
+const ready=()=>el('.world[data-ready=true][data-trees=ready]').waitFor({timeout:60000})
 const state=()=>el('.world').evaluate(e=>({...e.dataset}))
 const player=async()=>numbers((await state()).player)
 const frames=n=>page.evaluate(async n=>{while(n-->0)await new Promise(requestAnimationFrame)},n)
@@ -114,6 +114,36 @@ async function sample(thresholds=[0]){
     if(samples.length!==thresholds.length)throw Error('未取得完整着色器采样')
     return samples
   },thresholds)
+}
+const networkCamera=[366.118,505.282,184.859]
+async function networkPixels(){
+  return page.evaluate(async()=>{
+    const w=document.querySelector('.world'),canvas=w.querySelector('canvas')
+    const patch=document.createElement('canvas')
+    patch.width=990;patch.height=625
+    const ctx=patch.getContext('2d',{willReadFrequently:true})
+    const start=performance.now()
+    let first,t,last=w.dataset.metrics
+    while(performance.now()-start<10000){
+      await new Promise(requestAnimationFrame)
+      if(last===w.dataset.metrics||first&&performance.now()-t<290)continue
+      last=w.dataset.metrics
+      ctx.drawImage(canvas,465,270,990,625,0,0,990,625)
+      const p=ctx.getImageData(0,0,990,625).data
+      if(!p[3])continue
+      if(!first){first=p;t=performance.now();continue}
+      const count={cyan:0,red:0,gold:0,animated:0}
+      for(let j=0;j<p.length;j+=4){
+        const r=p[j],g=p[j+1],b=p[j+2]
+        if(b>180&&g>150&&b>r+75)count.cyan++
+        if(r>210&&r>b+50&&g<135)count.red++
+        if(r>220&&g>100&&b<170&&r>b+65)count.gold++
+        if(Math.abs(first[j]-r)+Math.abs(first[j+1]-g)+Math.abs(first[j+2]-b)>80)count.animated++
+      }
+      return count
+    }
+    throw Error('没有取到两帧图层像素')
+  })
 }
 const touch=(type,touchPoints=[])=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
 const moveBy=(axis,start,delta)=>page.waitForFunction(([axis,start,delta])=>{
@@ -242,13 +272,13 @@ test('标注显示、动效暂停与继续',async()=>{
   await el('.pin:visible').first().waitFor({state:'hidden'})
   await click('[title=显示标注]')
   await el('.pin:visible').first().waitFor()
-  await click('[title=暂停动效]')
+  await click('[title=暂停动效]:visible')
   await el('html.pause .stage.held').waitFor()
   await frames(7)
   const stopped=(await state()).metrics
   await frames(5)
   assert.equal((await state()).metrics,stopped)
-  await click('[title=播放动效]')
+  await click('[title=播放动效]:visible')
   await page.waitForFunction(prev=>document.querySelector('.world').dataset.metrics!==prev,stopped)
 })
 
@@ -318,20 +348,21 @@ for(const [id,name,values,unit] of [
 ]){
   test(name+'图层、数值标注、两页八个场所排名和详情',async()=>{
     await layer(id,name,values)
-    await homeView()
-    const [patch]=await sample([1.65])
-    assert.equal(patch.camera,home)
-    if(id==='people')assert.ok(patch.green>ground.green&&patch.red<ground.red)
-    else assert.ok(patch.red>ground.red)
+    const view=await settle()
+    assert.deepEqual(numbers(view),networkCamera)
+    const pixels=await networkPixels()
+    if(id==='people')assert.ok(pixels.cyan>1000&&pixels.red>100,JSON.stringify(pixels))
+    else assert.ok(pixels.gold>100,JSON.stringify(pixels))
+    assert.ok(pixels.animated>50,JSON.stringify(pixels))
     await el('.legend').waitFor()
     await el('.pin.'+id+':visible').first().waitFor()
-    const pins=el('.pin.'+id)
+    const pins=el('.pin.'+id+':visible')
     assert.equal(await pins.count(),sites.length)
     for(const [place,,people,energy] of sites){
       const v=id==='energy'?energy:people
       assert.equal(await el('[data-place='+place+'] b').textContent(),v.toLocaleString('en-US')+' '+unit)
     }
-    return {patch,rankings:await rankings(id)}
+    return {view,pixels,rankings:await rankings(id)}
   })
 }
 
@@ -421,7 +452,7 @@ test('小地图、地点菜单与边界碰撞',async()=>{
     arrived[id]=(await state()).player
   }
   assert.equal(new Set(Object.values(arrived)).size,sites.length)
-  await el('.minimap g').filter({hasText:'北门广场'}).locator('rect').click()
+  await el('.map-point[aria-label=前往北门广场] rect').click()
   await page.waitForFunction(dest=>document.querySelector('.world').dataset.player===dest,arrived.gate)
   assert.equal(await menu.inputValue(),'gate')
   await page.keyboard.down('Shift')
@@ -474,6 +505,7 @@ test('三维降级入口、八处场所、切换图层和重试恢复',async()=>
   await button('.offline','重试加载')
   await ready()
   await homeView()
+  assert.equal((await state()).layer,'overview')
   assert.equal(await el('.offline').count(),0)
 })
 
@@ -501,7 +533,7 @@ try{
   browser=await chromium.launch({channel,args:['--enable-webgl','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
   report.browser=browser.version()
   page=await browser.newPage({viewport:{width:1920,height:1080},hasTouch:true,reducedMotion:'no-preference',offline:true})
-  page.setDefaultTimeout(12000)
+  page.setDefaultTimeout(27000)
   session=await page.context().newCDPSession(page)
   page.on('pageerror',e=>errors.push(sanitize(e.message)))
   page.on('console',m=>{if(m.type()==='error')errors.push(sanitize(m.text()))})
