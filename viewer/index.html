@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>共青学院 · 漫游人物</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;height:100dvh;font:15px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(ellipse 60% 100% at 50% 44%,#406372 0,#203847 55%,#0a1a26 100%);color:#f4fbff}
+canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer{position:absolute;left:3.2vw;right:3.2vw;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
+header{top:3.7vh;align-items:flex-start}footer{bottom:4vh}h1{font-size:clamp(18px,1.65vw,32px);font-weight:600;letter-spacing:.08em;margin:4px 0 10px}
+small{color:#8debd4;letter-spacing:.13em;font-size:13px}p{margin:0;opacity:.78;font-size:14px;font-variant-numeric:tabular-nums}
+nav{pointer-events:auto;display:flex;padding:4px;gap:3px;border:1px solid #82c2d84a;border-radius:12px;background:#0d2539d9;backdrop-filter:blur(10px)}
+button{color:#dceaf1;background:transparent;border:none;border-radius:8px;cursor:pointer;font:inherit;padding:9px 17px}
+button:hover{background:#395567}button[aria-pressed=true]{background:#8debd4;color:#08212f}
+#status{position:absolute;inset:47% 0 auto;text-align:center;pointer-events:none}
+@media(max-width:870px){header,footer{flex-wrap:wrap;justify-content:center;text-align:center}header>div{width:100%}footer>p{display:none}header{top:12px}footer{bottom:14px}button{font-size:14px;padding:7px 11px}h1{margin:0}small{font-size:11px}p{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div><small>南昌大学共青学院　/　数字校园</small><h1>漫游人物</h1><p id="spec">Tripo 3D · 4K 底色贴图</p></div>
+<nav id="role" aria-label="人物"><button aria-pressed="true">双人</button><button>男生</button><button>女生</button></nav></header>
+<div id="status" role="status">正在加载人物模型</div>
+<footer><nav id="motion" aria-label="动作"><button aria-pressed="true">待机</button><button>步行</button><button>跑步</button><button id="pause">暂停</button></nav>
+<p>拖动旋转　滚轮缩放　右键平移</p>
+<nav id="view" aria-label="展示"><button>近看</button><button>背面</button><button>线框</button><button>复位</button></nav></footer>
+<script type="module" src="./show.ts"></script>
+</body></html>

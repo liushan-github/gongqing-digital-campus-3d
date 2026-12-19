@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "repository": "liushan-github/liushan-visual-assets",
+  "revision": "11c047c220a0bd3719a77659330d45bdb3a6f956",
+  "package": "@aether-dv/ui",
+  "version": "1.0.0",
+  "catalogSha256": "97baf5b60daabbcd94d3ee965f0f8c840aad55cc9a3ed4299963e8a3b24b5bc4",
+  "runtime": {
+    "package.json": "d21bb239a795a968fdb8be314d5d5f6b608e723c12f925d41d3af1ea4d38717d",
+    "index.js": "93f77214d3c19b6a34f742e9e21f34b8bad45e06dd1c2e807feb35c8c88dff19",
+    "style.css": "5f9047bd561912873adfc69c60d50f3c8f1002dd8eaecf6e55795f15d67c189b"
+  },
+  "canvas": [
+    1920,
+    1080
+  ],
+  "theme": {
+    "id": "campus-jade",
+    "name": "Campus Jade",
+    "cnName": "园区青碧",
+    "primaryColor": "#59E7B6",
+    "secondaryColor": "#3794B4",
+    "backgroundColor": "#04172D",
+    "accentDesc": "取自园区综合管理平台的青绿状态色、蓝色导轨和模型底色。"
+  },
+  "slots": [
+    {
+      "id": "title",
+      "componentId": "header-tidal-glass",
+      "component": "DvHeaderFrame",
+      "variant": "tidal-glass",
+      "rect": [
+        0,
+        0,
+        1920,
+        106
+      ],
+      "config": {
+        "height": 106,
+        "title": "南昌大学共青学院数字校园",
+        "subtitle": "GONGQING COLLEGE OF NANCHANG UNIVERSITY",
+        "titleSize": 40,
+        "glowIntensity": 40,
+        "leftText": "",
+        "rightText": "",
+        "showTime": false,
+        "showStatus": false
+      },
+      "source": "LIBRARY_COMPONENT"
+    },
+    {
+      "id": "profile",
+      "componentId": "frame-crystal-tide",
+      "component": "DvChartFrame",
+      "variant": "crystal-tide",
+      "rect": [
+        24,
+        118,
+        402,
+        273
+      ],
+      "config": {
+        "title": "学院概况",
+        "subtitle": "",
+        "badge": "",
+        "padding": 19,
+        "backgroundOpacity": 0.86,
+        "glowIntensity": 22,
+        "animated": false
+      },
+      "source": "LIBRARY_COMPONENT"
+    },
+    {
+      "id": "teaching",
+      "componentId": "frame-crystal-tide",
+      "component": "DvChartFrame",
+      "variant": "crystal-tide",
+      "rect": [
+        24,
+        408,
+        402,
+        319
+      ],
+      "config": {
+        "title": "教学空间",
+        "subtitle": "",
+        "badge": "",
+        "padding": 19,
+        "backgroundOpacity": 0.86,
+        "glowIntensity": 22,
+        "animated": false
+      },
+      "source": "LIBRARY_COMPONENT"
+    },
+    {
+      "id": "flow",
+      "componentId": "frame-crystal-tide",
+      "component": "DvChartFrame",
+      "variant": "crystal-tide",
+      "rect": [
+        24,
+        744,
+        402,
+        312
+      ],
+      "config": {
+        "title": "场所人流",
+        "subtitle": "",
+        "badge": "",
+        "padding": 19,
+        "backgroundOpacity": 0.86,
+        "glowIntensity": 22,
+        "animated": false
+      },
+      "source": "LIBRARY_COMPONENT"
+    },
+    {
+      "id": "energy",
+      "componentId": "frame-crystal-tide",
+      "component": "DvChartFrame",
+      "variant": "crystal-tide",
+      "rect": [
+        1494,
+        118,
+        402,
+        321
+      ],
+      "config": {
+        "title": "用电趋势",
+        "subtitle": "",
+        "badge": "",
+        "padding": 19,
+        "backgroundOpacity": 0.86,
+        "glowIntensity": 22,
+        "animated": false
+      },
+      "source": "LIBRARY_COMPONENT"
+    },
+    {
+      "id": "library",
+      "componentId": "frame-crystal-tide",
+      "component": "DvChartFrame",
+      "variant": "crystal-tide",
+      "rect": [
+        1494,
+        456,
+        402,
+        289
+      ],
+      "config": {
+        "title": "图书馆座席",
+        "subtitle": "",
+        "badge": "",
+        "padding": 19,
+        "backgroundOpacity": 0.86,
+        "glowIntensity": 22,
+        "animated": false
+      },
+      "source": "LIBRARY_COMPONENT"
+    },
+    {
+      "id": "services",
+      "componentId": "frame-crystal-tide",
+      "component": "DvChartFrame",
+      "variant": "crystal-tide",
+      "rect": [
+        1494,
+        762,
+        402,
+        294
+      ],
+      "config": {
+        "title": "校园服务",
+        "subtitle": "",
+        "badge": "",
+        "padding": 19,
+        "backgroundOpacity": 0.86,
+        "glowIntensity": 22,
+        "animated": false
+      },
+      "source": "LIBRARY_COMPONENT"
+    }
+  ]
+}

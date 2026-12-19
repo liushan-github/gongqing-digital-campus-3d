@@ -1,0 +1,135 @@
+{
+  "view": "默认视角，整屏 RGB 每通道 0 至 255，含新增的漫游与全息控件",
+  "source": "6cfec8bffad15178b27b5fb90e64f172863262d861be17d88e2dcb07f500c1e6",
+  "runtime": "5dd85972adffee2a16697f7c9212db89ccc2a9ad5ac39e9ce04b2a13f19f1b5c",
+  "singleFile": "04fcea1f24a28ae26325aa8727e61e8109272d5cda00f338b058884a1497068c",
+  "testedAt": "2026-12-20T02:31:47+08:00",
+  "screen": {
+    "rectangle": [
+      0,
+      0,
+      1920,
+      1080
+    ],
+    "meanAbsoluteErrorRGB": 0.5353,
+    "rmsByChannel": [
+      5.3898,
+      5.8444,
+      5.5027
+    ]
+  },
+  "center": {
+    "rectangle": [
+      470,
+      244,
+      1405,
+      916
+    ],
+    "meanAbsoluteErrorRGB": 0.3953,
+    "rmsByChannel": [
+      2.8353,
+      2.2554,
+      1.6678
+    ]
+  },
+  "slots": {
+    "title": {
+      "rectangle": [
+        0,
+        0,
+        1920,
+        106
+      ],
+      "meanAbsoluteErrorRGB": 0.236,
+      "rmsByChannel": [
+        6.4525,
+        3.9745,
+        3.5229
+      ]
+    },
+    "profile": {
+      "rectangle": [
+        24,
+        118,
+        426,
+        391
+      ],
+      "meanAbsoluteErrorRGB": 0.0776,
+      "rmsByChannel": [
+        0.3782,
+        0.2107,
+        0.2129
+      ]
+    },
+    "teaching": {
+      "rectangle": [
+        24,
+        408,
+        426,
+        727
+      ],
+      "meanAbsoluteErrorRGB": 0.0826,
+      "rmsByChannel": [
+        0.3168,
+        0.3127,
+        0.2252
+      ]
+    },
+    "flow": {
+      "rectangle": [
+        24,
+        744,
+        426,
+        1056
+      ],
+      "meanAbsoluteErrorRGB": 0.1231,
+      "rmsByChannel": [
+        0.356,
+        0.2895,
+        0.4062
+      ]
+    },
+    "energy": {
+      "rectangle": [
+        1494,
+        118,
+        1896,
+        439
+      ],
+      "meanAbsoluteErrorRGB": 0.0911,
+      "rmsByChannel": [
+        0.4263,
+        0.206,
+        0.2217
+      ]
+    },
+    "library": {
+      "rectangle": [
+        1494,
+        456,
+        1896,
+        745
+      ],
+      "meanAbsoluteErrorRGB": 0.0954,
+      "rmsByChannel": [
+        0.3793,
+        0.3026,
+        0.2285
+      ]
+    },
+    "services": {
+      "rectangle": [
+        1494,
+        762,
+        1896,
+        1056
+      ],
+      "meanAbsoluteErrorRGB": 0.1318,
+      "rmsByChannel": [
+        0.3749,
+        0.2813,
+        0.431
+      ]
+    }
+  }
+}

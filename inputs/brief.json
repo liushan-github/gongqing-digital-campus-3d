@@ -1,0 +1,127 @@
+{
+  "project": "南昌大学共青学院数字校园",
+  "stage": "方案一斜俯视角，交互大屏开发与验收",
+  "canvas": [
+    1920,
+    1080
+  ],
+  "timezone": "Asia/Shanghai",
+  "snapshot": "2026-12-18T18:00:00+08:00",
+  "provenance": {
+    "REAL": [
+      "创办年份",
+      "院址",
+      "占地面积",
+      "学生规模量级",
+      "教学单位数",
+      "校训与地标名称"
+    ],
+    "MOCK": [
+      "当前在校",
+      "教学、座席及开放时间",
+      "用电及对比曲线",
+      "场所人数",
+      "校园服务",
+      "楼宇详情"
+    ],
+    "UNAVAILABLE": [
+      "校方业务接口",
+      "实测校园模型",
+      "现场大屏观看条件"
+    ]
+  },
+  "authoringMethod": "LIBRARY_COMPOSITE",
+  "tool": "内置 ImageGen 与原版柳杉组件设计画布",
+  "prompt": "复用园区青碧主题的原生标题和六个原生图表框。对照学院航拍与行政大楼近照，沿教学楼、主路、篮球场、湖岸和田径场的实际位置关系重绘校园主轴。仅生成场景，校名、四个可辨认地标、图表读数和操作控件由独立图层排版。",
+  "limitations": "楼宇尺度、灯光、遮挡处和未提供测绘资料的区域按方案构图推算。学校名称用独立字体近似原牌。业务数据为演示快照。",
+  "references": [
+    "https://www.ncugqxy.edu.cn/info/1015/3550.htm",
+    "https://www.ncugqxy.edu.cn/info/1015/3560.htm",
+    "https://www.ncugqxy.edu.cn/xyzl/xyjj.htm",
+    "https://www.ncugqxy.edu.cn/info/1015/3670.htm",
+    "https://www.ncugqxy.edu.cn/info/1015/3660.htm",
+    "https://www.ncugqxy.edu.cn/info/1015/3620.htm",
+    "https://www.ncugqxy.edu.cn/info/1015/3680.htm",
+    "https://www.ncugqxy.edu.cn/info/1044/15400.htm"
+  ],
+  "shots": [
+    {
+      "candidateId": "gongqing-v2-aerial",
+      "view": "斜俯视角",
+      "scene": {
+        "path": "public/images/scene/gongqing-campus-scene.png",
+        "sha256": "8d5309218123b84d3be8e41731efc3846e1eecf8c42c2e731eb39fadc732ae67"
+      },
+      "output": {
+        "path": "design/approved/design-source-native.png",
+        "sha256": "6cfec8bffad15178b27b5fb90e64f172863262d861be17d88e2dcb07f500c1e6"
+      },
+      "markers": [
+        {
+          "name": "田径场",
+          "point": [
+            784,
+            333
+          ],
+          "rect": [
+            744,
+            271,
+            81,
+            36
+          ]
+        },
+        {
+          "name": "行政大楼",
+          "point": [
+            1124,
+            417
+          ],
+          "rect": [
+            1075,
+            355,
+            98,
+            36
+          ]
+        },
+        {
+          "name": "教学楼群",
+          "point": [
+            1267,
+            682
+          ],
+          "rect": [
+            1218,
+            620,
+            98,
+            36
+          ]
+        },
+        {
+          "name": "篮球场",
+          "point": [
+            612,
+            700
+          ],
+          "rect": [
+            572,
+            638,
+            81,
+            36
+          ]
+        }
+      ],
+      "prompt": {
+        "path": "inputs/prompt-aerial.txt",
+        "sha256": "6bacc99ef4a3ec818abefb1551958662c82359da92bb9386fd35c5925a987594"
+      },
+      "proof": {
+        "path": "inputs/design-aerial-proof.json",
+        "sha256": "0e1521d7ca2a7819fb85e92f76948d5f046ca5a4dc6e057c33877c146ae88048"
+      },
+      "containerManifest": {
+        "path": "container-manifest.json",
+        "sha256": "4c283f8b4aa9f2bcd8b0697314e172e2f9ee50d7d9366ef9a9ccba8bd32fa167"
+      }
+    }
+  ]
+}

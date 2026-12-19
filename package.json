@@ -1,0 +1,43 @@
+{
+  "name": "gongqing-digital-campus-3d",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5347",
+    "test": "node scripts/check-poses.mjs && node scripts/verify.mjs",
+    "layout": "python3 scripts/generate_scaffold_config.py design/ownership.json --project-root .",
+    "audit": "python3 scripts/audit.py",
+    "verify": "npm run layout && npm run build && npm test && npm run audit",
+    "screenshots": "node scripts/look.mjs",
+    "build:viewer": "node scripts/viewer.mjs",
+    "test:viewer": "node scripts/verify-viewer.mjs",
+    "verify:all": "npm run verify && npm run build:viewer && npm run test:viewer"
+  },
+  "dependencies": {
+    "@aether-dv/ui": "file:vendor/aether-ui",
+    "@lius1314/visual-dashboard-scaffold": "1.2.3",
+    "lucide-react": "1.80.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "react-router-dom": "7.18.8",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.4.2",
+    "@gltf-transform/extensions": "4.4.2",
+    "@gltf-transform/functions": "4.4.2",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.180.0",
+    "draco3dgltf": "1.5.7",
+    "meshoptimizer": "0.24.0",
+    "playwright": "1.61.1",
+    "sharp": "0.34.5",
+    "typescript": "5.9.3",
+    "vite": "7.3.7",
+    "vite-plugin-singlefile": "2.3.0"
+  }
+}

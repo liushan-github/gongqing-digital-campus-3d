@@ -1,0 +1,234 @@
+{
+  "editMode": false,
+  "globalBackground": "#031628",
+  "outer": {
+    "width": 1920,
+    "height": 1080,
+    "background": "#031628",
+    "autofit": {
+      "enabled": true,
+      "resize": true,
+      "transition": 0,
+      "delay": 0,
+      "designWidth": 1920,
+      "designHeight": 1080
+    }
+  },
+  "activePageId": "campus",
+  "header": {
+    "height": 0,
+    "visible": false,
+    "background": "transparent",
+    "title": {
+      "text": "",
+      "fontSize": 1,
+      "color": "transparent",
+      "fontWeight": 400,
+      "letterSpacing": 0,
+      "fontFamily": "sans-serif",
+      "textAlign": "center",
+      "useGradient": false,
+      "gradientCss": "",
+      "paddingTop": 0,
+      "paddingRight": 0,
+      "paddingBottom": 0,
+      "paddingLeft": 0,
+      "marginTop": 0,
+      "marginRight": 0,
+      "marginBottom": 0,
+      "marginLeft": 0
+    },
+    "panels": []
+  },
+  "footer": {
+    "height": 0,
+    "visible": false,
+    "background": "transparent",
+    "items": []
+  },
+  "pages": [
+    {
+      "id": "campus",
+      "name": "数字校园",
+      "keepAlive": true,
+      "transition": "none",
+      "params": {},
+      "middle": {
+        "height": 1080,
+        "visible": true,
+        "background": "transparent",
+        "cardBlockBackground": "transparent",
+        "cardTitleBackground": "transparent",
+        "cardTitleColor": "#ffffff",
+        "cardTitleFontSize": 18,
+        "cardTitleFontWeight": 600,
+        "cardTitleLetterSpacing": 0,
+        "cardTitleFontFamily": "sans-serif"
+      },
+      "chartBlocks": [
+        {
+          "id": "campus-instance",
+          "title": "",
+          "titleHeight": 0,
+          "titleBackground": "transparent",
+          "contentBackground": "transparent",
+          "blockBackground": "transparent",
+          "blockBackgroundSize": "100% 100%",
+          "useCustomBackground": true,
+          "layout": {
+            "i": "campus",
+            "x": 0,
+            "y": 0,
+            "w": 1920,
+            "h": 1080,
+            "zIndex": 1,
+            "minW": 1,
+            "minH": 1
+          }
+        },
+        {
+          "id": "title-instance",
+          "title": "",
+          "titleHeight": 0,
+          "titleBackground": "transparent",
+          "contentBackground": "transparent",
+          "blockBackground": "transparent",
+          "blockBackgroundSize": "100% 100%",
+          "useCustomBackground": true,
+          "layout": {
+            "i": "title",
+            "x": 0,
+            "y": 0,
+            "w": 1920,
+            "h": 106,
+            "zIndex": 10,
+            "minW": 1,
+            "minH": 1
+          }
+        },
+        {
+          "id": "profile-instance",
+          "title": "",
+          "titleHeight": 0,
+          "titleBackground": "transparent",
+          "contentBackground": "transparent",
+          "blockBackground": "transparent",
+          "blockBackgroundSize": "100% 100%",
+          "useCustomBackground": true,
+          "layout": {
+            "i": "profile",
+            "x": 24,
+            "y": 118,
+            "w": 402,
+            "h": 273,
+            "zIndex": 10,
+            "minW": 1,
+            "minH": 1
+          }
+        },
+        {
+          "id": "teaching-instance",
+          "title": "",
+          "titleHeight": 0,
+          "titleBackground": "transparent",
+          "contentBackground": "transparent",
+          "blockBackground": "transparent",
+          "blockBackgroundSize": "100% 100%",
+          "useCustomBackground": true,
+          "layout": {
+            "i": "teaching",
+            "x": 24,
+            "y": 408,
+            "w": 402,
+            "h": 319,
+            "zIndex": 10,
+            "minW": 1,
+            "minH": 1
+          }
+        },
+        {
+          "id": "flow-instance",
+          "title": "",
+          "titleHeight": 0,
+          "titleBackground": "transparent",
+          "contentBackground": "transparent",
+          "blockBackground": "transparent",
+          "blockBackgroundSize": "100% 100%",
+          "useCustomBackground": true,
+          "layout": {
+            "i": "flow",
+            "x": 24,
+            "y": 744,
+            "w": 402,
+            "h": 312,
+            "zIndex": 10,
+            "minW": 1,
+            "minH": 1
+          }
+        },
+        {
+          "id": "energy-instance",
+          "title": "",
+          "titleHeight": 0,
+          "titleBackground": "transparent",
+          "contentBackground": "transparent",
+          "blockBackground": "transparent",
+          "blockBackgroundSize": "100% 100%",
+          "useCustomBackground": true,
+          "layout": {
+            "i": "energy",
+            "x": 1494,
+            "y": 118,
+            "w": 402,
+            "h": 321,
+            "zIndex": 10,
+            "minW": 1,
+            "minH": 1
+          }
+        },
+        {
+          "id": "library-instance",
+          "title": "",
+          "titleHeight": 0,
+          "titleBackground": "transparent",
+          "contentBackground": "transparent",
+          "blockBackground": "transparent",
+          "blockBackgroundSize": "100% 100%",
+          "useCustomBackground": true,
+          "layout": {
+            "i": "library",
+            "x": 1494,
+            "y": 456,
+            "w": 402,
+            "h": 289,
+            "zIndex": 10,
+            "minW": 1,
+            "minH": 1
+          }
+        },
+        {
+          "id": "services-instance",
+          "title": "",
+          "titleHeight": 0,
+          "titleBackground": "transparent",
+          "contentBackground": "transparent",
+          "blockBackground": "transparent",
+          "blockBackgroundSize": "100% 100%",
+          "useCustomBackground": true,
+          "layout": {
+            "i": "services",
+            "x": 1494,
+            "y": 762,
+            "w": 402,
+            "h": 294,
+            "zIndex": 10,
+            "minW": 1,
+            "minH": 1
+          }
+        }
+      ]
+    }
+  ],
+  "cols": 1920,
+  "rowHeight": 1
+}

@@ -1,0 +1,85 @@
+{
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "assets": [
+    {
+      "path": "public/images/environment/gongqing-campus-dusk.jpg",
+      "sha256": "6c9c31d20118f66e38293e8a03e1e1127d8d6c66b00fe4914316633a46264983",
+      "bytes": 714947,
+      "provider": "Poly Haven",
+      "page": "https://polyhaven.com/a/evening_field",
+      "license": "CC0-1.0",
+      "licensePage": "https://polyhaven.com/license",
+      "download": "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/evening_field.jpg",
+      "originalMd5": "a28d24ab1d2e6e8467c338b40ef8afbf",
+      "originalSha256": "fd404332578ad1a15c10fe116e0596aa49b1c85bc119e9f731e307ff88f8050b",
+      "conversion": "sips -Z 2048 -s format jpeg -s formatOptions 95 (8192×4096 → 2048×1024)",
+      "projection": "equirectangular sRGB"
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-willow.png",
+      "sha256": "4a40714647a688a8b535879e934be9ec91e2b6a885aaf09eb43e0d889a69933a",
+      "bytes": 584593,
+      "provider": "Mint",
+      "page": "https://mint.gg/free-3d-models/drooping-willow-tree",
+      "license": "CC0-1.0",
+      "licensePage": "https://mint.gg/free-3d-models/png/collection/broadleaf-trees",
+      "download": "https://mint.gg/free-3d-models/png/drooping-willow-tree.png?v=2026-12-08",
+      "format": "1200 × 1200 RGBA"
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-oak.png",
+      "sha256": "e6ff770dea511ef1d4bbc81e5601df3d4d849dd388a2b1cd0171dea33f5ab408",
+      "bytes": 698932,
+      "provider": "Mint",
+      "page": "https://mint.gg/free-3d-models/large-green-oak-tree",
+      "license": "CC0-1.0",
+      "licensePage": "https://mint.gg/free-3d-models/png/collection/broadleaf-trees",
+      "download": "https://mint.gg/free-3d-models/png/large-green-oak-tree.png?v=2026-12-08",
+      "format": "1200 × 1200 RGBA"
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-linden.png",
+      "sha256": "290819851aa4c1a58d16bbf141158cf8f71bb410db53d8e6fde461716b199177",
+      "bytes": 528884,
+      "provider": "Mint",
+      "page": "https://mint.gg/free-3d-models/linden-tree",
+      "license": "CC0-1.0",
+      "licensePage": "https://mint.gg/free-3d-models/png/collection/broadleaf-trees",
+      "download": "https://mint.gg/free-3d-models/png/linden-tree.png?v=2026-12-08",
+      "format": "1200 × 1200 RGBA"
+    },
+    {
+      "path": "public/images/environment/gongqing-campus-poplar.png",
+      "sha256": "b973c63d2a3eb0dffb1a072259c742747a4db1bbe455dfdd922ea256c12cdead",
+      "bytes": 442638,
+      "provider": "Mint",
+      "page": "https://mint.gg/free-3d-models/tall-poplar-tree",
+      "license": "CC0-1.0",
+      "licensePage": "https://mint.gg/free-3d-models/png/collection/broadleaf-trees",
+      "download": "https://mint.gg/free-3d-models/png/tall-poplar-tree.png?v=2026-12-08",
+      "format": "1200 × 1200 RGBA"
+    },
+    {
+      "path": "plane-tree-lod2.glb",
+      "sha256": "76001c5667fb27e2e3da3d9b512ab33a2108dd67bb98231ec69f55f069158da2",
+      "bytes": 563224,
+      "provider": "tevy",
+      "page": "https://tevy.dev/models/plane-tree",
+      "license": "CC0-1.0",
+      "licensePage": "https://tevy.dev/models/plane-tree",
+      "download": "https://tevy.dev/models/plane-tree/v1/lod2.glb",
+      "catalog": "https://tevy.dev/models.json",
+      "triangles": 4736,
+      "dimensions": {
+        "x": 19.891,
+        "y": 22.464,
+        "z": 19.09
+      },
+      "extensionsRequired": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ]
+    }
+  ]
+}

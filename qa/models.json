@@ -1,0 +1,323 @@
+{
+  "status": "通过",
+  "timeZone": "Asia/Shanghai",
+  "time": "2026-12-20 02:29:04",
+  "male": {
+    "files": [
+      {
+        "file": "model/tripo/raw/male.glb",
+        "sha256": "4d6e341538c2510798c6c4fe6ce73c61c1baf9e556c52985e31aa1dd62d2d56c",
+        "bytes": 179868232,
+        "faces": 4889718,
+        "joints": 0,
+        "actions": []
+      },
+      {
+        "file": "model/tripo/raw/male-150k.glb",
+        "sha256": "ee0b4484631c77e1a382cc134e9d1d9e9817e4c1577a7047ced40f32f281f319",
+        "bytes": 11491824,
+        "faces": 149950,
+        "joints": 0,
+        "actions": []
+      },
+      {
+        "file": "model/tripo/raw/male-rig.glb",
+        "sha256": "a2e1a8b3d2999c5f915418be74563748db6d67af0172bcadbc8a821710402bca",
+        "bytes": 15887564,
+        "faces": 93265,
+        "joints": 66,
+        "actions": []
+      },
+      {
+        "file": "model/tripo/raw/male-motion.glb",
+        "sha256": "8d3b9da00a3991d8984bfd1b9a370c3435c8820220f25666fcec4adc2d500cce",
+        "bytes": 16366264,
+        "faces": 93265,
+        "joints": 66,
+        "actions": [
+          "idle",
+          "walk",
+          "run"
+        ]
+      },
+      {
+        "file": "model/tripo/raw/male-final.glb",
+        "sha256": "8b4074c35f10edcf9bd575c0a6ff1fc6fed7d23e72fa2064122d68956adf738d",
+        "bytes": 21343120,
+        "faces": 149950,
+        "joints": 66,
+        "actions": [
+          "idle",
+          "walk",
+          "run"
+        ]
+      }
+    ],
+    "transfer": {
+      "output": "model/tripo/raw/male-final.glb",
+      "bytes": 21343120,
+      "bones": 66,
+      "animations": [
+        "idle",
+        "walk",
+        "run"
+      ],
+      "triangles": 149950,
+      "bindTransform": [
+        0.9785764982225373,
+        0,
+        0,
+        0,
+        0,
+        0.9785764982225373,
+        0,
+        0,
+        0,
+        0,
+        0.9785764982225373,
+        0,
+        0.000007599592208862305,
+        -7.648486644029617e-8,
+        0.000003810971975326538,
+        1
+      ],
+      "textures": [
+        [
+          "image/jpeg",
+          [
+            4096,
+            4096
+          ]
+        ],
+        [
+          "image/png",
+          [
+            4096,
+            4096
+          ]
+        ],
+        [
+          "image/jpeg",
+          [
+            4096,
+            4096
+          ]
+        ]
+      ],
+      "vertices": 130410,
+      "stationaryHelperVerticesRepaired": 15,
+      "distanceOverHeight": {
+        "rms": 0.00005982975732588965,
+        "p99": 0.0001998097660767652,
+        "max": 0.001596701004479289
+      },
+      "meanDiscardedWeight": 0.0001663372302873277
+    },
+    "mesh": {
+      "inputBytes": 21343120,
+      "outputBytes": 6132428,
+      "inputTriangles": 149950,
+      "triangles": 149950,
+      "bones": [
+        66
+      ],
+      "animations": [
+        "idle",
+        "walk",
+        "run"
+      ],
+      "textures": [
+        [
+          "image/jpeg",
+          [
+            2048,
+            2048
+          ],
+          [
+            "metallicRoughnessTexture"
+          ]
+        ],
+        [
+          "image/jpeg",
+          [
+            2048,
+            2048
+          ],
+          [
+            "normalTexture"
+          ]
+        ],
+        [
+          "image/webp",
+          [
+            4096,
+            4096
+          ],
+          [
+            "baseColorTexture"
+          ]
+        ]
+      ],
+      "sha256": "9041d7e2bbfafc580213e62b9c5854a2c315b1208ef9f17def1d3189da1d2ef4"
+    }
+  },
+  "female": {
+    "files": [
+      {
+        "file": "model/tripo/raw/female.glb",
+        "sha256": "cebcadd83a96dacfc6f9ee873b5d1240d8942a50ab2581fa06762256655a7c2a",
+        "bytes": 185230732,
+        "faces": 4966832,
+        "joints": 0,
+        "actions": []
+      },
+      {
+        "file": "model/tripo/raw/female-150k.glb",
+        "sha256": "6d703cfe70d291b84a7f6914f6d1086578b463c1c9a633d601f247bad74ebae9",
+        "bytes": 12108712,
+        "faces": 149966,
+        "joints": 0,
+        "actions": []
+      },
+      {
+        "file": "model/tripo/raw/female-rig.glb",
+        "sha256": "d1facf65ffc4efef667b6b582dde6cd8d150270a5425616905e7d65045c77995",
+        "bytes": 15636636,
+        "faces": 90528,
+        "joints": 66,
+        "actions": []
+      },
+      {
+        "file": "model/tripo/raw/female-motion.glb",
+        "sha256": "7ddafae9c23bc60ff51a0b393fc47d1aab9884f0048661825b75861ab19d4b0d",
+        "bytes": 16115180,
+        "faces": 90528,
+        "joints": 66,
+        "actions": [
+          "run",
+          "walk",
+          "idle"
+        ]
+      },
+      {
+        "file": "model/tripo/raw/female-final.glb",
+        "sha256": "83484f9074c8c96b53450921797f8e7c99f69cb936e257bd1c4a36df4464d792",
+        "bytes": 23345416,
+        "faces": 149966,
+        "joints": 66,
+        "actions": [
+          "run",
+          "walk",
+          "idle"
+        ]
+      }
+    ],
+    "transfer": {
+      "output": "model/tripo/raw/female-final.glb",
+      "bytes": 23345416,
+      "bones": 66,
+      "animations": [
+        "run",
+        "walk",
+        "idle"
+      ],
+      "triangles": 149966,
+      "bindTransform": [
+        0.9803467310703127,
+        0,
+        0,
+        0,
+        0,
+        0.9803467310703127,
+        0,
+        0,
+        0,
+        0,
+        0.9803467310703127,
+        0,
+        7.450580596923828e-9,
+        -5.1382812671363354e-8,
+        -0.000003829598426818848,
+        1
+      ],
+      "textures": [
+        [
+          "image/jpeg",
+          [
+            4096,
+            4096
+          ]
+        ],
+        [
+          "image/png",
+          [
+            4096,
+            4096
+          ]
+        ],
+        [
+          "image/jpeg",
+          [
+            4096,
+            4096
+          ]
+        ]
+      ],
+      "vertices": 123646,
+      "stationaryHelperVerticesRepaired": 15,
+      "distanceOverHeight": {
+        "rms": 0.00008324662190751521,
+        "p99": 0.00023423033826360534,
+        "max": 0.0014639191197320625
+      },
+      "meanDiscardedWeight": 0.00015248855202032308
+    },
+    "mesh": {
+      "inputBytes": 23345416,
+      "outputBytes": 6400556,
+      "inputTriangles": 149966,
+      "triangles": 149966,
+      "bones": [
+        66
+      ],
+      "animations": [
+        "run",
+        "walk",
+        "idle"
+      ],
+      "textures": [
+        [
+          "image/jpeg",
+          [
+            2048,
+            2048
+          ],
+          [
+            "metallicRoughnessTexture"
+          ]
+        ],
+        [
+          "image/jpeg",
+          [
+            2048,
+            2048
+          ],
+          [
+            "normalTexture"
+          ]
+        ],
+        [
+          "image/webp",
+          [
+            4096,
+            4096
+          ],
+          [
+            "baseColorTexture"
+          ]
+        ]
+      ],
+      "sha256": "1d179d1c97a6202c7facf7acb2e0ae147783feed4d20d540451667fe39259255"
+    }
+  }
+}

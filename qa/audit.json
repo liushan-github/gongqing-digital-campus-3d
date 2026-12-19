@@ -1,0 +1,40 @@
+{
+  "status": "通过",
+  "testedAt": "2026-12-20T02:30:53+08:00",
+  "timezone": "Asia/Shanghai",
+  "checks": {
+    "design": {
+      "status": "通过",
+      "details": [
+        "gongqing-v2-aerial · Pillow · SHA-256 6cfec8bffad15178b27b5fb90e64f172863262d861be17d88e2dcb07f500c1e6",
+        "liushan-github/liushan-visual-assets@11c047c220a0bd3719a77659330d45bdb3a6f956 · 7 个原生容器"
+      ]
+    },
+    "layout": {
+      "status": "通过",
+      "details": [
+        "布局与资源配置一致，共 8 个区块和 6 张场景纹理"
+      ]
+    },
+    "scaffold": {
+      "status": "通过",
+      "details": [
+        "REPORT runtime dependency @lius1314/visual-dashboard-scaffold=1.2.3",
+        "REPORT lockfile records the scaffold package",
+        "REPORT scaffold App rendered in src/main.tsx",
+        "REPORT defaultDashboardConfig imported from JSON src/config/generated/defaultDashboardConfig.generated.json",
+        "REPORT source files scanned=12 runtime imports=2",
+        "PASS: @lius1314/visual-dashboard-scaffold is installed, configured, and rendered at runtime"
+      ]
+    },
+    "images": {
+      "status": "通过",
+      "details": [
+        "REPORT verified 7 library occurrences at 11c047c220a0bd3719a77659330d45bdb3a6f956",
+        "REPORT namespace=gongqing-campus-v1 prefix=gongqing-campus- folders=2 declared=6 resources=6 public=6",
+        "REPORT source files scanned=12 forbidden literals=0",
+        "PASS: scaffold image config, public files, resource IDs, and source literals audited"
+      ]
+    }
+  }
+}

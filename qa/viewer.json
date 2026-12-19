@@ -1,0 +1,21 @@
+{
+  "timeZone": "Asia/Shanghai",
+  "startedAt": "2026-12-20 02:31:02",
+  "sha256": "aa5ebd7153c20e1b3e0a73e6e2300be41943dbaee3a9a9bc4ed18d9a8a02d7aa",
+  "status": "通过",
+  "checks": [
+    "近看",
+    "背面",
+    "线框",
+    "女生",
+    "步行",
+    "暂停",
+    "继续",
+    "男生",
+    "复位",
+    "跑步",
+    "双人",
+    "待机"
+  ],
+  "errors": []
+}

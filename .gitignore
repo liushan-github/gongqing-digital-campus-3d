@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env*
+.dashboard-workflow/
+
+__pycache__/
+model/tripo/raw/
+qa/external-writes.json

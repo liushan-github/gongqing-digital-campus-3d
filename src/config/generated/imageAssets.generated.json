@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 2,
+  "namespace": "gongqing-campus-v1",
+  "projectFilePrefix": "gongqing-campus-",
+  "basePath": "/images",
+  "folders": [
+    {
+      "key": "scene",
+      "label": "三维场景",
+      "hint": "方案一相机投影纹理及无 WebGL 时的降级画面",
+      "files": [
+        "gongqing-campus-scene.png"
+      ]
+    },
+    {
+      "key": "environment",
+      "label": "实景材质",
+      "hint": "全景天空与远景树木",
+      "files": [
+        "gongqing-campus-dusk.jpg",
+        "gongqing-campus-linden.png",
+        "gongqing-campus-oak.png",
+        "gongqing-campus-poplar.png",
+        "gongqing-campus-willow.png"
+      ]
+    }
+  ],
+  "resources": {
+    "campus-poster": {
+      "folder": "scene",
+      "file": "gongqing-campus-scene.png"
+    },
+    "dusk": {
+      "folder": "environment",
+      "file": "gongqing-campus-dusk.jpg"
+    },
+    "willow": {
+      "folder": "environment",
+      "file": "gongqing-campus-willow.png"
+    },
+    "oak": {
+      "folder": "environment",
+      "file": "gongqing-campus-oak.png"
+    },
+    "linden": {
+      "folder": "environment",
+      "file": "gongqing-campus-linden.png"
+    },
+    "poplar": {
+      "folder": "environment",
+      "file": "gongqing-campus-poplar.png"
+    }
+  },
+  "containerLibrary": {
+    "lock": "design/containers.lock.json",
+    "catalog": "design/catalog.json",
+    "runtimeDir": "vendor/aether-ui"
+  }
+}

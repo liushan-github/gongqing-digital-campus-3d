@@ -1,0 +1,248 @@
+{
+  "strategy": "BUILD_TRIPO_STUDIO",
+  "input": "MULTI_VIEW_TO_3D",
+  "provider": "Tripo Studio",
+  "terms": "https://www.tripo3d.ai/terms",
+  "privacy": "Private",
+  "generation": {
+    "model": "H3.5",
+    "mode": "HD Model",
+    "ultraMeshQuality": true,
+    "texture": "4K",
+    "pbr": true,
+    "polycountTarget": 5000000
+  },
+  "characters": [
+    {
+      "id": "male",
+      "adult": true,
+      "heightMetres": 1.78,
+      "reference": "male/views.png",
+      "task": "https://studio.tripo3d.ai/workspace/generate/7035193e-2619-4b71-bd62-6f789c686115",
+      "input": [
+        {
+          "slot": "Front",
+          "file": "male/upload/01-front.png",
+          "sha256": "ed8fee593b1ce7e0824b308f4fb3c9f8704f74b0953976c2ae0a67bd6c52055c"
+        },
+        {
+          "slot": "Left",
+          "file": "male/upload/02-side.png",
+          "sha256": "ea010de197cb241c354e5f31a9586618b434d430a4ebdfc7b5d180a227227b1c"
+        },
+        {
+          "slot": "Back",
+          "file": "male/upload/03-back.png",
+          "sha256": "91578627a5e9090b0f4404a5ffc384f776a44782631bbf58929bcc2a97edc013"
+        }
+      ],
+      "generationCredits": 70,
+      "animationURL": "https://studio.tripo3d.ai/workspace/animate/7035193e-2619-4b71-bd62-6f789c686115",
+      "stages": {
+        "retopology": [
+          {
+            "target": 150000,
+            "credits": 5
+          },
+          {
+            "target": 80000,
+            "credits": 5
+          }
+        ],
+        "rig": "Mixamo",
+        "rigCredits": 20,
+        "actions": [
+          "idle",
+          "walk",
+          "run"
+        ],
+        "presetCredits": 0
+      },
+      "runtime": {
+        "file": "model/tripo/male/student.glb",
+        "inputBytes": 21343120,
+        "outputBytes": 6132428,
+        "inputTriangles": 149950,
+        "triangles": 149950,
+        "bones": [
+          66
+        ],
+        "animations": [
+          "idle",
+          "walk",
+          "run"
+        ],
+        "textures": [
+          [
+            "image/jpeg",
+            [
+              2048,
+              2048
+            ],
+            [
+              "metallicRoughnessTexture"
+            ]
+          ],
+          [
+            "image/jpeg",
+            [
+              2048,
+              2048
+            ],
+            [
+              "normalTexture"
+            ]
+          ],
+          [
+            "image/webp",
+            [
+              4096,
+              4096
+            ],
+            [
+              "baseColorTexture"
+            ]
+          ]
+        ],
+        "sha256": "9041d7e2bbfafc580213e62b9c5854a2c315b1208ef9f17def1d3189da1d2ef4"
+      },
+      "highResolution": {
+        "file": "model/tripo/raw/male-final.glb",
+        "sha256": "8b4074c35f10edcf9bd575c0a6ff1fc6fed7d23e72fa2064122d68956adf738d",
+        "triangles": 149950,
+        "bones": 66,
+        "clips": [
+          "idle",
+          "walk",
+          "run"
+        ],
+        "textureResolution": 4096
+      },
+      "master": {
+        "file": "model/tripo/raw/male.glb",
+        "sha256": "4d6e341538c2510798c6c4fe6ce73c61c1baf9e556c52985e31aa1dd62d2d56c",
+        "bytes": 179868232,
+        "faces": 4889718,
+        "joints": 0,
+        "actions": []
+      }
+    },
+    {
+      "id": "female",
+      "adult": true,
+      "heightMetres": 1.66,
+      "reference": "female/views.png",
+      "task": "https://studio.tripo3d.ai/workspace/generate/a38556ca-10e9-46a8-98b8-c9e90dca06e5",
+      "input": [
+        {
+          "slot": "Front",
+          "file": "female/upload/01-front.png",
+          "sha256": "0be8145f2c512776d382dd0629cc7a4591ea4208228641658dcdc0ec67bbfbfe"
+        },
+        {
+          "slot": "Left",
+          "file": "female/upload/02-side.png",
+          "sha256": "81bc7a24d129e8ce7be34a075c68ba615f35243738c65dad4ea5df186b3b54dd"
+        },
+        {
+          "slot": "Back",
+          "file": "female/upload/03-back.png",
+          "sha256": "46b6f82173893fd3245915aae70626942390b642b3f6a776777f380e25cb514c"
+        }
+      ],
+      "generationCredits": 70,
+      "animationURL": "https://studio.tripo3d.ai/workspace/animate/a38556ca-10e9-46a8-98b8-c9e90dca06e5",
+      "stages": {
+        "retopology": [
+          {
+            "target": 150000,
+            "credits": 5
+          },
+          {
+            "target": 80000,
+            "credits": 5
+          }
+        ],
+        "rig": "Mixamo",
+        "rigCredits": 20,
+        "actions": [
+          "idle",
+          "walk",
+          "run"
+        ],
+        "presetCredits": 0
+      },
+      "runtime": {
+        "file": "model/tripo/female/student.glb",
+        "inputBytes": 23345416,
+        "outputBytes": 6400556,
+        "inputTriangles": 149966,
+        "triangles": 149966,
+        "bones": [
+          66
+        ],
+        "animations": [
+          "run",
+          "walk",
+          "idle"
+        ],
+        "textures": [
+          [
+            "image/jpeg",
+            [
+              2048,
+              2048
+            ],
+            [
+              "metallicRoughnessTexture"
+            ]
+          ],
+          [
+            "image/jpeg",
+            [
+              2048,
+              2048
+            ],
+            [
+              "normalTexture"
+            ]
+          ],
+          [
+            "image/webp",
+            [
+              4096,
+              4096
+            ],
+            [
+              "baseColorTexture"
+            ]
+          ]
+        ],
+        "sha256": "1d179d1c97a6202c7facf7acb2e0ae147783feed4d20d540451667fe39259255"
+      },
+      "highResolution": {
+        "file": "model/tripo/raw/female-final.glb",
+        "sha256": "83484f9074c8c96b53450921797f8e7c99f69cb936e257bd1c4a36df4464d792",
+        "triangles": 149966,
+        "bones": 66,
+        "clips": [
+          "run",
+          "walk",
+          "idle"
+        ],
+        "textureResolution": 4096
+      },
+      "master": {
+        "file": "model/tripo/raw/female.glb",
+        "sha256": "cebcadd83a96dacfc6f9ee873b5d1240d8942a50ab2581fa06762256655a7c2a",
+        "bytes": 185230732,
+        "faces": 4966832,
+        "joints": 0,
+        "actions": []
+      }
+    }
+  ],
+  "scope": "仅上传两名原创成年大学生的分视图，用已有积分，未充值或升级。",
+  "timeZone": "Asia/Shanghai",
+  "totalCredits": 200
+}

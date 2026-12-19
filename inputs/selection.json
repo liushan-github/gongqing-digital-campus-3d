@@ -1,0 +1,13 @@
+{
+  "candidateId": "gongqing-v2-aerial",
+  "userInstruction": "方案一。需要完美还原全部场景和tab全部功能。可以进行人物漫游和多人称模式漫游。增加全息场景模式和点击shader效果。",
+  "reference": "design/approved/design-source-native.png",
+  "sha256": "6cfec8bffad15178b27b5fb90e64f172863262d861be17d88e2dcb07f500c1e6",
+  "scope": "选定斜俯视设计并进入开发，现场测绘、业务数据和最终验收待核实",
+  "plan": ["保留原生组件并固定设计镜头", "用同一空间坐标构建主楼、教学区、湖、运动区和道路，补足背面", "联动总览、人流、用电，加入多视角漫游、全息与点击波纹", "浏览器复核，交付源码和离线包"],
+  "inputs": {
+    "photoTexture": "自本项目已选稿独立场景层，供主视角投影与无 WebGL 时的互斥降级",
+    "ui": "经用户指定的柳杉私有素材库，同项目设计画布锁定版本，私有仓库内使用",
+    "operationalData": "同项目模拟教学日快照，Asia/Shanghai"
+  }
+}

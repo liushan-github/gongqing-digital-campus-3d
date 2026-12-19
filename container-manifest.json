@@ -1,0 +1,22 @@
+{
+  "candidateId": "gongqing-v2-aerial",
+  "sourceSha256": "6cfec8bffad15178b27b5fb90e64f172863262d861be17d88e2dcb07f500c1e6",
+  "authoringMethod": "LIBRARY_COMPOSITE",
+  "runtimeDir": "vendor/aether-ui",
+  "lock": {
+    "path": "design/containers.lock.json",
+    "sha256": "ab1260f814415d6b5be9f83141ac853c24fb72bd60591995ed99105b3f8770c5"
+  },
+  "entry": {
+    "path": "inputs/design-composition.mjs",
+    "sha256": "6dfcbb57c8481b98ec76409d868ccae014c5c21eb835b325a0c75b7a75545a6b"
+  },
+  "catalog": {
+    "path": "design/catalog.json",
+    "sha256": "97baf5b60daabbcd94d3ee965f0f8c840aad55cc9a3ed4299963e8a3b24b5bc4"
+  },
+  "proof": {
+    "path": "inputs/design-aerial-proof.json",
+    "sha256": "0e1521d7ca2a7819fb85e92f76948d5f046ca5a4dc6e057c33877c146ae88048"
+  }
+}

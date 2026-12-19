@@ -1,0 +1,13 @@
+{
+  "canvas": [1920,1080],
+  "theme": "campus-jade",
+  "slots": [
+    {"id":"title","componentId":"header-tidal-glass","rect":[0,0,1920,106],"config":{"height":106,"title":"南昌大学共青学院数字校园","subtitle":"GONGQING COLLEGE OF NANCHANG UNIVERSITY","titleSize":40,"glowIntensity":40,"leftText":"","rightText":"","showTime":false,"showStatus":false}},
+    {"id":"profile","componentId":"frame-crystal-tide","rect":[24,118,402,273],"config":{"title":"学院概况","subtitle":"","badge":"","padding":19,"backgroundOpacity":0.86,"glowIntensity":22,"animated":false}},
+    {"id":"teaching","componentId":"frame-crystal-tide","rect":[24,408,402,319],"config":{"title":"教学空间","subtitle":"","badge":"","padding":19,"backgroundOpacity":0.86,"glowIntensity":22,"animated":false}},
+    {"id":"flow","componentId":"frame-crystal-tide","rect":[24,744,402,312],"config":{"title":"场所人流","subtitle":"","badge":"","padding":19,"backgroundOpacity":0.86,"glowIntensity":22,"animated":false}},
+    {"id":"energy","componentId":"frame-crystal-tide","rect":[1494,118,402,321],"config":{"title":"用电趋势","subtitle":"","badge":"","padding":19,"backgroundOpacity":0.86,"glowIntensity":22,"animated":false}},
+    {"id":"library","componentId":"frame-crystal-tide","rect":[1494,456,402,289],"config":{"title":"图书馆座席","subtitle":"","badge":"","padding":19,"backgroundOpacity":0.86,"glowIntensity":22,"animated":false}},
+    {"id":"services","componentId":"frame-crystal-tide","rect":[1494,762,402,294],"config":{"title":"校园服务","subtitle":"","badge":"","padding":19,"backgroundOpacity":0.86,"glowIntensity":22,"animated":false}}
+  ]
+}

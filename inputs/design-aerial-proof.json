@@ -1,0 +1,153 @@
+{
+  "candidateId": "gongqing-v2-aerial",
+  "roofText": "南昌大学",
+  "sourceSha256": "6cfec8bffad15178b27b5fb90e64f172863262d861be17d88e2dcb07f500c1e6",
+  "cleanSha256": "8defbcbb8e974808d120d84ca57d92e62b1001a189cc45b25a6e705223a57cfa",
+  "sceneSha256": "8d5309218123b84d3be8e41731efc3846e1eecf8c42c2e731eb39fadc732ae67",
+  "library": "liushan-github/liushan-visual-assets",
+  "revision": "11c047c220a0bd3719a77659330d45bdb3a6f956",
+  "canvas": [
+    1920,
+    1080
+  ],
+  "mode": "LIBRARY_COMPOSITE",
+  "type": "static-design",
+  "testedAt": "2026-12-20 01:31:02",
+  "timezone": "Asia/Shanghai",
+  "containerCheck": "通过",
+  "pinLayout": "通过",
+  "runtime3D": "未测试",
+  "slots": [
+    {
+      "id": "title",
+      "componentId": "header-tidal-glass",
+      "variant": "tidal-glass",
+      "rect": [
+        0,
+        0,
+        1920,
+        106
+      ]
+    },
+    {
+      "id": "profile",
+      "componentId": "frame-crystal-tide",
+      "variant": "crystal-tide",
+      "rect": [
+        24,
+        118,
+        402,
+        273
+      ]
+    },
+    {
+      "id": "teaching",
+      "componentId": "frame-crystal-tide",
+      "variant": "crystal-tide",
+      "rect": [
+        24,
+        408,
+        402,
+        319
+      ]
+    },
+    {
+      "id": "flow",
+      "componentId": "frame-crystal-tide",
+      "variant": "crystal-tide",
+      "rect": [
+        24,
+        744,
+        402,
+        312
+      ]
+    },
+    {
+      "id": "energy",
+      "componentId": "frame-crystal-tide",
+      "variant": "crystal-tide",
+      "rect": [
+        1494,
+        118,
+        402,
+        321
+      ]
+    },
+    {
+      "id": "library",
+      "componentId": "frame-crystal-tide",
+      "variant": "crystal-tide",
+      "rect": [
+        1494,
+        456,
+        402,
+        289
+      ]
+    },
+    {
+      "id": "services",
+      "componentId": "frame-crystal-tide",
+      "variant": "crystal-tide",
+      "rect": [
+        1494,
+        762,
+        402,
+        294
+      ]
+    }
+  ],
+  "markers": [
+    {
+      "name": "田径场",
+      "point": [
+        784,
+        333
+      ],
+      "rect": [
+        744,
+        271,
+        81,
+        36
+      ]
+    },
+    {
+      "name": "行政大楼",
+      "point": [
+        1124,
+        417
+      ],
+      "rect": [
+        1075,
+        355,
+        98,
+        36
+      ]
+    },
+    {
+      "name": "教学楼群",
+      "point": [
+        1267,
+        682
+      ],
+      "rect": [
+        1218,
+        620,
+        98,
+        36
+      ]
+    },
+    {
+      "name": "篮球场",
+      "point": [
+        612,
+        700
+      ],
+      "rect": [
+        572,
+        638,
+        81,
+        36
+      ]
+    }
+  ]
+}
