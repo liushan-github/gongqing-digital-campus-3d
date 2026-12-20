@@ -24,6 +24,18 @@ function test(name,run){tests.push({name,status:'未测试',run})}
 const el=selector=>page.locator(selector)
 const click=selector=>el(selector).click()
 const button=(scope,name)=>el(scope).getByRole('button',{name,exact:true}).click()
+const dockTool=id=>el('.scene-rail [data-tool='+id+']')
+async function dockState(open){
+  for(const [id,panel] of [['weather','.atmosphere'],['scene','.instruments']]){
+    const expanded=id===open
+    await el(panel).waitFor({state:expanded?'visible':'hidden'})
+    assert.equal(await dockTool(id).getAttribute('aria-expanded'),String(expanded),id)
+  }
+}
+async function openSceneTools(){
+  if(!await el('.instruments').isVisible())await dockTool('scene').click()
+  await dockState('scene')
+}
 const ready=()=>el('.world[data-ready=true][data-trees=ready]').waitFor({timeout:60000})
 const state=()=>el('.world').evaluate(e=>({...e.dataset}))
 const player=async()=>numbers((await state()).player)
@@ -163,13 +175,18 @@ test('离线单文件加载与三维渲染',async()=>{
   await page.goto(url)
   await ready()
   const loadMs=Math.round(performance.now()-loadStart)
-  assert.equal(await el('.scene-loading').isVisible(),false)
+  await el('.scene-transition[data-active=false]').waitFor({state:'attached'})
+  assert.equal(await el('.scene-transition').isVisible(),false)
+  for(const pin of await el('button.pin').all()){
+    assert.ok(await pin.evaluate(b=>['::before','::after'].every(p=>getComputedStyle(b,p).content==='none')))
+  }
   await frames(3)
   home=await settle()
   const {mode,layer,metrics}=await state()
   assert.equal(mode,'orbit')
   assert.equal((await state()).buildings,'blender')
   assert.equal(layer,'overview')
+  await dockState()
   assert.ok(numbers(metrics)[2]>1000)
   assert.deepEqual(numbers(home),[85.89,115.7,313.76])
   return {home,metrics,loadMs}
@@ -236,6 +253,60 @@ test('逐时用电图首、中、末数据提示',async()=>{
   await el('.tip').waitFor({state:'hidden'})
 })
 
+test('底部工具默认收起，悬浮与键盘提示、互斥展开、外部关闭及天气保留',async()=>{
+  const weather=dockTool('weather'),scene=dockTool('scene')
+  const tip=el('.stage [role=tooltip]')
+  const showTip=hasText=>tip.filter({hasText}).waitFor({state:'visible',timeout:5000})
+  const hideTip=()=>tip.waitFor({state:'hidden',timeout:5000})
+  assert.equal(await el('.layers button:visible').count(),3)
+  assert.ok(await el('.enter button').isVisible())
+  assert.ok(await weather.isVisible()&&await scene.isVisible())
+  await dockState()
+  await weather.hover()
+  await showTip('时间和天气')
+  await dockState()
+  await page.mouse.move(960,540)
+  await hideTip()
+  await weather.press('Tab')
+  assert.ok(await scene.evaluate(b=>b===document.activeElement))
+  await showTip('场景工具')
+  await dockState()
+  await scene.click()
+  await hideTip()
+  await dockState('scene')
+  await el('.instruments [aria-label=放大]').hover()
+  await showTip('放大')
+  await scene.click()
+  await dockState()
+  await weather.click()
+  await dockState('weather')
+  const slider=el('.timeline input')
+  await slider.fill('720')
+  await click('button[data-weather=cloud]')
+  await el('.world[data-minutes="720"][data-weather=cloud]').waitFor()
+  await dockState('weather')
+  await scene.click()
+  await dockState('scene')
+  await scene.click()
+  await dockState()
+  await weather.press('Enter')
+  await dockState('weather')
+  assert.equal(await slider.inputValue(),'720')
+  assert.equal(await el('button[data-weather=cloud]').getAttribute('aria-pressed'),'true')
+  await slider.press('Escape')
+  await dockState()
+  await scene.tap()
+  await dockState('scene')
+  await button('[data-slot=teaching]','本节')
+  await dockState()
+  await weather.click()
+  await dockState('weather')
+  await click('[aria-label="恢复默认光照和天气"]')
+  await el('.world[data-minutes="990"][data-weather=clear]').waitFor()
+  await weather.click()
+  await dockState()
+})
+
 test('射线拾取与点击波纹扩散、衰减',async()=>{
   const [before]=await sample()
   ground=before
@@ -255,7 +326,9 @@ test('射线拾取与点击波纹扩散、衰减',async()=>{
 })
 
 test('全息场景按钮与 H 快捷键',async()=>{
+  await openSceneTools()
   await button('.holo-control','全息场景')
+  await dockState('scene')
   await el('.world[data-holo="1.00"]').waitFor()
   const [holo]=await sample()
   // The moving scan line affects brightness. Test the blue shift instead.
@@ -267,35 +340,38 @@ test('全息场景按钮与 H 快捷键',async()=>{
 })
 
 test('标注显示、动效暂停与继续',async()=>{
+  await openSceneTools()
   assert.equal(await el('.pin:visible').count(),4)
-  await click('[title=隐藏标注]')
+  await click('[aria-label=隐藏标注]')
   await el('.pin:visible').first().waitFor({state:'hidden'})
-  await click('[title=显示标注]')
+  await click('[aria-label=显示标注]')
   await el('.pin:visible').first().waitFor()
-  await click('[title=暂停动效]:visible')
+  await click('[aria-label=暂停动效]:visible')
   await el('html.pause .stage.held').waitFor()
   await frames(7)
   const stopped=(await state()).metrics
   await frames(5)
   assert.equal((await state()).metrics,stopped)
-  await click('[title=播放动效]:visible')
+  await click('[aria-label=播放动效]:visible')
   await page.waitForFunction(prev=>document.querySelector('.world').dataset.metrics!==prev,stopped)
 })
 
 test('缩放、旋转、复位、拖拽与滚轮',async()=>{
-  await click('[title=放大]')
+  await openSceneTools()
+  await click('[aria-label=放大]')
   await waitCamera(home)
   const near=await settle()
   assert.ok(numbers(near)[1]<numbers(home)[1])
-  await click('[title=缩小]')
+  await click('[aria-label=缩小]')
   await homeView()
-  await click('[title=旋转视角]')
+  await click('[aria-label=旋转视角]')
   await waitCamera(home)
   const rotated=await settle()
   assert.notEqual(numbers(rotated)[0],numbers(home)[0])
-  await click('[title=复位视角]')
+  await click('[aria-label=复位视角]')
   await homeView()
   await drag()
+  await dockState()
   await waitCamera(home)
   await page.keyboard.press('r')
   await homeView()
@@ -318,8 +394,11 @@ test('触屏双指缩放',async()=>{
   }finally{await touch('touchEnd')}
   assert.ok(numbers((await state()).camera)[1]<numbers(home)[1])
   assert.equal((await state()).clicks,clicks)
-  await click('[title=复位视角]')
+  await openSceneTools()
+  await click('[aria-label=复位视角]')
   await homeView()
+  await dockTool('scene').click()
+  await dockState()
 })
 
 test('总览标注、图书馆定位、详情卡片与关闭',async()=>{
@@ -386,6 +465,7 @@ test('第三人称资源加载与侧栏触控穿透',async()=>{
   await homeView()
   await click('.enter button')
   await el('.world[data-mode=third][data-walker=ready]').waitFor()
+  await el('.scene-transition[data-active=true]').waitFor({state:'detached'})
   assert.equal(await el('.dv-slot:visible').count(),1)
   assert.equal(await el('.pad').isVisible(),await page.evaluate(()=>matchMedia('(pointer:coarse)').matches))
   assert.ok(await el('.timeline input').isHidden())
@@ -468,7 +548,7 @@ test('第三人称转向跟随、第一人称切换与位置保持',async()=>{
 test('小地图、地点菜单与边界碰撞',async()=>{
   const menu=page.getByRole('combobox',{name:'漫游地点'})
   const arrived={}
-  await click('[data-tool=weather]')
+  await click('.tourbar [data-tool=weather]')
   await el('.timeline input').waitFor()
   for(const [id] of sites){
     const prev=(await state()).player

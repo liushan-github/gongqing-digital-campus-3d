@@ -167,7 +167,7 @@ export function Minimap({onVisit}:{onVisit:(id:string)=>void}){
   return <div className="mini" ref={container} data-expanded={expanded} role="region" aria-label="校园地图">
     <div className="mini-heading">
       {preview?<><MapPin size={18}/><span>{preview}</span></>:<><MapIcon size={18}/><span>校园地图</span></>}
-      <button type="button" title={change+' (M)'} aria-label={change} aria-expanded={expanded}
+      <button type="button" aria-keyshortcuts="M" aria-label={change} aria-expanded={expanded}
         onClick={()=>setExpanded(!expanded)}>
         <kbd>M</kbd><Resize size={17}/>
       </button>

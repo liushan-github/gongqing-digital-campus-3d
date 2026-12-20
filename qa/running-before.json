@@ -1,0 +1,114 @@
+{
+  "timeZone": "Asia/Shanghai",
+  "testedAt": "2026-12-20 10:25:40",
+  "browser": "149.0.7827.55",
+  "sha256": "28b9f8166e5275e9d7c8292ae57dd268596eacbdb59577382552dffff328d9ac",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "route": {
+    "warmupMetres": 6,
+    "sampleMetres": 12,
+    "landmark": [
+      0,
+      24,
+      -4
+    ]
+  },
+  "thresholds": {
+    "verticalMm": 3,
+    "lateralMm": 3,
+    "projectionPx": 1
+  },
+  "status": "阻塞",
+  "errors": [],
+  "modes": {
+    "third": {
+      "status": "阻塞",
+      "samples": 149,
+      "metres": 12.016,
+      "endpoints": [
+        {
+          "frame": 113,
+          "camera": [
+            -2.4,
+            2.127,
+            94.152
+          ],
+          "player": [
+            -2.249,
+            0.052,
+            88.96
+          ],
+          "motion": "run",
+          "speed": 4.65
+        },
+        {
+          "frame": 261,
+          "camera": [
+            -2.033,
+            2.102,
+            82.142
+          ],
+          "player": [
+            -1.949,
+            0.052,
+            76.948
+          ],
+          "motion": "run",
+          "speed": 4.65
+        }
+      ],
+      "peakToPeak": {
+        "verticalMm": 122,
+        "lateralMm": 146.129,
+        "projectedXPx": 23.67,
+        "projectedYPx": 34.658
+      }
+    },
+    "first": {
+      "status": "阻塞",
+      "samples": 156,
+      "metres": 12.013,
+      "endpoints": [
+        {
+          "frame": 342,
+          "camera": [
+            -2.261,
+            1.671,
+            88.957
+          ],
+          "player": [
+            -2.249,
+            0.052,
+            88.957
+          ],
+          "motion": "run",
+          "speed": 4.65
+        },
+        {
+          "frame": 497,
+          "camera": [
+            -1.972,
+            1.704,
+            76.948
+          ],
+          "player": [
+            -1.949,
+            0.052,
+            76.948
+          ],
+          "motion": "run",
+          "speed": 4.65
+        }
+      ],
+      "peakToPeak": {
+        "verticalMm": 48,
+        "lateralMm": 48.035,
+        "projectedXPx": 0.495,
+        "projectedYPx": 0.488
+      }
+    }
+  }
+}

@@ -7,6 +7,8 @@ import defaultDashboardConfig from './config/generated/defaultDashboardConfig.ge
 import {Provider,World,Container} from './Dashboard'
 import lock from '../design/containers.lock.json'
 import './styles.css'
+import './controls.css'
+import './transfer.css'
 
 const params=new URLSearchParams(location.search)
 const frameOnly=params.has('frames')

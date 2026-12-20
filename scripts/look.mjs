@@ -16,10 +16,10 @@ const info=()=>page.locator('.world').evaluate(e=>JSON.stringify(e.dataset))
 const click=q=>page.locator(q).click()
 const report={browser:browser.version(),timeZone:'Asia/Shanghai',testedAt:new Date().toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}),sha256:createHash('sha256').update(readFileSync('dist/index.html')).digest('hex'),status:'未测试',views:{},motion:{}}
 async function chooseWeather(weather){
- await click('[data-tool=weather]')
+ await click('.tourbar [data-tool=weather]')
  await click('button[data-weather='+weather+']')
  await page.waitForSelector('.world[data-weather='+weather+']')
- await click('[data-tool=weather]')
+ await click('.tourbar [data-tool=weather]')
  await page.locator('.timeline input').waitFor({state:'hidden'})
 }
 async function profile(weather){
@@ -55,6 +55,7 @@ async function profile(weather){
  }finally{await page.keyboard.up('w')}
 }
 async function shot(name,delay=480){
+ await page.locator('.scene-transition[data-active=true]').waitFor({state:'detached'})
  await page.waitForTimeout(delay)
  console.log(name,await info())
  report.views[name]=JSON.parse(await info())
@@ -77,6 +78,7 @@ try{
    writeFileSync('qa/sustained.json',JSON.stringify(report,null,2)+'\n')
  }else{
  await shot('overview')
+ await click('.scene-rail [data-tool=scene]')
  await click('.holo-control button')
  await shot('holo',1600)
  await click('.holo-control button')

@@ -2,8 +2,8 @@
   "status": "通过",
   "browser": "149.0.7827.55",
   "timeZone": "Asia/Shanghai",
-  "testedAt": "2026-12-20 10:04:14",
-  "sha256": "28b9f8166e5275e9d7c8292ae57dd268596eacbdb59577382552dffff328d9ac",
+  "testedAt": "2026-12-20 10:43:11",
+  "sha256": "d12e9daea44964a1a33c6126de63d0b86cdf6880f3da779b108c1153fd57f3a6",
   "errors": [],
   "samples": {
     "campus": {
@@ -28,9 +28,9 @@
         96.52,
         96.53
       ],
-      "meanDelta": 0.4078,
-      "changedPixels": 593.7143,
-      "reversals": 48.8333
+      "meanDelta": 0.4152,
+      "changedPixels": 593.8571,
+      "reversals": 48.6667
     },
     "courts": {
       "clip": {
@@ -86,20 +86,30 @@
     }
   },
   "sizes": {
+    ".scene-rail": {
+      "width": 694.015625,
+      "height": 40,
+      "area": 27761
+    },
     ".layers": {
-      "width": 364.90625,
-      "height": 34,
-      "area": 12407
+      "width": 381.671875,
+      "height": 40,
+      "area": 15267
     },
     ".atmosphere": {
-      "width": 603.59375,
+      "width": 621.59375,
       "height": 44,
-      "area": 26558
+      "area": 27350
+    },
+    ".instruments": {
+      "width": 396.96875,
+      "height": 44,
+      "area": 17467
     },
     ".tourbar": {
-      "width": 626.9375,
+      "width": 658.9375,
       "height": 44,
-      "area": 27585
+      "area": 28993
     }
   }
 }

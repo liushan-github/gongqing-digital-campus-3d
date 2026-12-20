@@ -1,4 +1,4 @@
-.stage.roaming:not([data-panel=weather]) .atmosphere,.tour.indoors .mini,.tour.sitting .mini,.stage .tour.sitting .ice-tour,.stage:not([data-panel=controls]) .guide,.stage:not([data-panel=controls]) .pad,.tour.sitting .pad{display:none}
+.tour.indoors .mini,.tour.sitting .mini,.stage .tour.sitting .ice-tour,.stage:not([data-panel=controls]) .guide,.stage:not([data-panel=controls]) .pad,.tour.sitting .pad{display:none}
 .stage.roaming .atmosphere{top:155px;bottom:auto}
 .stage.roaming .surface-state{top:calc(100% + 10px);bottom:auto}
 .stage .guide{top:155px;bottom:auto}
@@ -7,59 +7,59 @@
 .world[data-surface=water]~.tour .ice-tour svg:first-child,.world:not([data-surface=water])~.tour .ice-tour svg+svg{display:none}
 .stage .tour .gestures{top:156px;left:50%;transform:translateX(-50%);right:auto;bottom:auto;z-index:3}
 .stage .tour .gestures.attached{left:clamp(95px,calc(var(--actor-x,960px) + 130px),1690px);top:clamp(210px,calc(var(--actor-y,600px) - 100px),850px);transform:none}
-.tour .gestures button{height:calc(var(--control) + 2px);padding:0 12px;font-size:16px;box-shadow:0 4px 12px #062c3344}
-.tour .gestures button svg,.tour .context-bar svg,.study-card svg{height:16px;width:16px}
-.destinations,.context-bar,.study-card{position:absolute;background:linear-gradient(132deg,#09293bef,#051c2cef);border:1px solid #8fddce78;box-shadow:0 10px 24px #00171d33,inset 0 1px #ffffff12;border-radius:var(--rail-radius);color:#edfbff}
-.context-bar,.destinations{left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:5px}
-.destinations{top:154px;z-index:4}
-.destinations button,.study-card header,.study-card footer,.study-card button,.context-bar button,.stage .primary{display:flex;align-items:center;justify-content:center;gap:10px}
-.destinations button{padding:10px 12px;border-radius:4px;text-align:left;font-size:16px;background:#195e6b38;min-width:176px;gap:11px}
+.destinations{
+  position:absolute;top:154px;z-index:4;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:5px;color:#edfbff;
+}
+.destinations button,.stage .detail .primary{
+  display:flex;align-items:center;justify-content:center;gap:11px;
+  padding:9px 14px;text-align:left;font-size:16px;min-width:174px;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  background:linear-gradient(110deg,#167e8b47,#12405d54);
+  box-shadow:inset 0 0 0 1px #80dbed33;
+}
 .destinations button svg:first-child{width:23px;height:23px;color:var(--jade)}
-.destinations button svg:last-child{margin-left:auto;width:19px;opacity:.64}
-.destinations small,.study-card small{display:block;font-size:14px;color:#aeccd8;margin-top:3px}
+.destinations button svg:last-child{margin-left:auto;width:17px;color:#9ddfdb}
+.destinations small{display:block;font-size:14px;color:#b1d2dc;margin-top:3px}
+.stage .detail .primary{min-width:0;gap:6px;color:#baffea;background:linear-gradient(120deg,#09645f,#0e4253);box-shadow:inset 0 0 0 1px #80ebcf91}
+.destinations button:is(:hover,:focus-visible),.stage .detail .primary:is(:hover,:focus-visible){
+  color:#e4fff7;background:linear-gradient(120deg,#156767,#103b52);box-shadow:inset 0 0 0 1px #9afce2;
+}
+/* The projected anchor is the entire target. No leader extends beyond it. */
 .tour .context-bar{
-  visibility:hidden;transform:translate(-50%,-50%);padding:3px;gap:3px;border-radius:22px;
-  z-index:2;box-shadow:0 2px 8px #00161652;backdrop-filter:blur(6px)
+  position:absolute;display:flex;gap:5px;align-items:center;visibility:hidden;z-index:2;
+  transform:translate(-50%,-50%);
 }
-.context-bar::before{content:'';position:absolute;left:50%;top:100%;width:1px;height:16px;background:#c9ffed}
-.context-bar::after{content:'';position:absolute;left:calc(50% - 3px);top:calc(100% + 14px);height:6px;width:6px;border-radius:50%;background:#e5fff4;box-shadow:0 0 0 3px #1f7e7780}
-.sitting .context-bar::before,.sitting .context-bar::after{display:none}
-.tour .context-bar button,.tour .gestures button{
-  position:relative;justify-content:center;min-height:36px;width:36px;height:36px;padding:0;border-radius:50%
+.tour .context-bar,.tour .gestures,.stage .tour .ice-tour{filter:drop-shadow(0 3px 5px #0016208a)}
+.tour :is(.context-bar,.gestures) button,.stage .tour button.ice-tour{
+  --shape:polygon(10px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 10px),calc(100% - 10px) 100%,6px 100%,0 calc(100% - 6px),0 10px);
+  --edge:linear-gradient(135deg,#d4fffc,#49d1c3 24%,#37768f 56%,#89f8ed);
+  --surface:linear-gradient(140deg,#0c485a,#062337 62%,#124557);
+  --size:42px;
+  color:#ddfffb;align-items:center;justify-content:center;isolation:isolate;
+  height:var(--size);width:var(--size);padding:0;border:none;border-radius:0;box-shadow:none;background:transparent;
 }
-.tour .context-bar button svg,.tour .gestures button svg{width:18px;height:18px}
-.context-bar button::after,.gestures button::after{
-  content:attr(aria-label);display:none;white-space:nowrap;position:absolute;bottom:calc(100% + 10px);
-  left:50%;transform:translateX(-50%);font-size:15px;padding:5px 10px;border-radius:5px;color:#ebfff9;background:#062337f2
+.tour :is(.context-bar,.gestures) button{display:flex;position:relative}
+.tour :is(.context-bar,.gestures) button::before,.stage .tour button.ice-tour::before,
+.tour :is(.context-bar,.gestures) button::after,.stage .tour button.ice-tour::after{
+  content:"";position:absolute;inset:0;z-index:-2;background:var(--edge);clip-path:var(--shape);pointer-events:none;
 }
-.gestures button::after{left:calc(100% + 10px);bottom:auto;transform:none}
-.tour :is(.context-bar,.gestures) button:is(:hover,:focus-visible)::after{display:block}
-.context-bar kbd{position:absolute;bottom:-5px;left:-5px;color:#d6fff6;background:#062b3c;line-height:15px;font:600 11px system-ui;padding:0 4px;border:1px solid #86eac9;border-radius:5px}
+.tour :is(.context-bar,.gestures) button::after,.stage .tour button.ice-tour::after{
+  inset:1px;z-index:-1;
+  background:linear-gradient(#aaffea,#63dfcd) 50% 100% / 14px 2px no-repeat,var(--surface);
+}
+.tour :is(.context-bar,.gestures) button svg,.stage .tour .ice-tour svg{width:20px;height:20px;stroke-width:1.8}
+.tour .context-bar .primary{--surface:linear-gradient(145deg,#137c78,#073b4c 76%);color:#a4ffdd}
+.tour :is(.context-bar,.gestures) button:is(:hover,:focus-visible,[aria-pressed=true]),.stage .tour button.ice-tour:hover,
+.world[data-motion=jump]~.tour [data-action=jump],.world[data-motion=wave]~.tour [data-action=wave]{
+  --edge:linear-gradient(130deg,#edffed,#57e9d7);--surface:linear-gradient(145deg,#158e82,#0e514f);color:white;
+}
+.context-bar kbd{
+  position:absolute;bottom:-4px;left:-4px;color:#d8fff5;background:#042334;
+  font:600 11px/15px system-ui;padding:0 4px;border:1px solid #82e2cf;border-radius:3px;
+}
 @media(pointer:coarse){
-  .tour .context-bar button,.tour .gestures button{width:52px;height:52px}
+  .tour :is(.context-bar,.gestures) button,.stage .tour button.ice-tour{--size:52px}
   .context-bar kbd{display:none}
+  .stage .tour:not(.sitting) .pad{display:grid}
 }
-.context-bar button,.stage .primary,.study-card button{border-radius:4px;padding:5px 12px;min-height:var(--control);font-weight:510}
-.study-card button,.context-bar button{background:#51839d32}
-.destinations button:hover,.study-card button:not(:disabled):hover,.context-bar button:hover,.context-bar button[aria-pressed=true]{background:#1b6964;color:#cefff1}
-.stage .primary{color:#afffe1;background:#176058;box-shadow:inset 0 0 0 1px #75f9c74a;font-weight:550}
-.stage button.primary:hover{background:#c6ffea;color:#05302a}
-.study-card{right:29px;bottom:90px;width:346px;font-size:16px;padding:19px;z-index:2}
-.study-card header{color:#87efd0;justify-content:flex-start;border-bottom:1px solid #b9e4f633;padding-bottom:15px}
-.study-card header span,.study-card header button{margin-left:auto;background:none;padding:0;min-height:0}
-.study-card header span{font:500 16px system-ui;letter-spacing:.06em;color:#a9cad4}
-.study-card h3{font-size:22px;margin:15px 0 8px;letter-spacing:.035em}
-.study-card p{color:#dbeaf0;font-size:17px;line-height:1.72;margin-bottom:11px;text-align:justify}
-.study-card footer{gap:10px;margin-top:14px}
-.study-card footer button{flex:auto}
-.study-card button:disabled{opacity:.42;cursor:default}
-.study-card [data-listen]{font-size:17px;color:#9aefdb;background:none;padding:0}
-.study-card.loan{bottom:38px;width:392px}
-.loan .volume{width:100%;justify-content:flex-start;gap:15px;margin:8px 0;text-align:left;padding:8px 13px;border:1px solid transparent}
-.loan .volume[aria-pressed=true]{border-color:#7be4c5;background:#1e5e624f}
-.loan .volume i{display:block;width:38px;height:52px;border-radius:3px;box-shadow:inset 3px 0 #0003,inset 5px 0 #fff3,inset 0 -3px #eddfc9}
-.loan .volume i:before{content:'';display:block;margin:11px 7px;height:3px;background:#dfc998;box-shadow:0 5px #dfc998}
-.loan .volume svg,.loan .volume em{margin-left:auto;color:#95fdd9}
-.loan p{margin:13px 0;font-size:17px}
-.loan footer button{font-size:16px;padding:9px}
-@media (pointer:coarse){.stage .tour:not(.sitting) .pad{display:grid}}

@@ -1,0 +1,40 @@
+.scene-transition{
+  position:absolute;inset:0;z-index:30;display:grid;place-items:center;
+  background:radial-gradient(ellipse at 50% 51%,#0b3548 0%,#051e30 35%,#031423f7 76%);
+}
+.scene-transition[hidden]{display:none}
+.scene-transition[data-phase=cover]{animation:cover-scene .115s ease-out both}
+.scene-transition[data-phase=reveal]{animation:open-scene .24s ease-in both;pointer-events:none}
+.scene-transition::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(90deg,#7bd3d21c 1px,transparent 1px),linear-gradient(#7bd3d21c 1px,transparent 1px);
+  background-size:44px 44px;background-position:center;
+  mask-image:radial-gradient(ellipse 620px 365px at center,#0007,transparent);
+}
+.transfer-core{display:grid;justify-items:center;position:relative}
+.transfer-glyph{position:relative;width:128px;height:116px;display:grid;place-items:start center}
+.transfer-glyph svg{margin-top:8px;width:43px;height:43px;color:#bbffeb;filter:drop-shadow(0 0 9px #63e3cb9c)}
+.transfer-glyph i{
+  position:absolute;top:28px;width:73px;height:73px;border:2px solid #6effda;
+  transform:scaleY(.45) rotate(45deg);box-shadow:0 0 19px #39e1cb39,inset 0 0 24px #47ead428;
+  background:linear-gradient(135deg,#22b99920,#48dbed35);
+  animation:layer-light 1.45s ease-in-out infinite;
+}
+.transfer-glyph i:nth-child(2){top:39px;opacity:.62;animation-delay:.16s}
+.transfer-glyph i:nth-child(3){top:50px;opacity:.35;animation-delay:.32s}
+.transfer-core strong{font-size:29px;letter-spacing:.16em;padding-left:.16em;color:#edfffb;line-height:1.45;font-weight:550}
+.transfer-core span{font-size:15px;letter-spacing:.28em;padding-left:.28em;margin-top:8px;color:#aeccd9}
+.transfer-track{width:236px;height:4px;margin-top:24px;background:#3d809569;overflow:hidden;
+  mask-image:repeating-linear-gradient(112deg,black 0 8px,transparent 8px 11px)}
+.transfer-track::before{
+  content:"";display:block;width:49%;height:100%;
+  background:linear-gradient(90deg,transparent,#50eac5 58%,#b6ffeb);
+  animation:load-scan 1.1s ease-in-out infinite;
+}
+@keyframes layer-light{50%{translate:0 -7px;border-color:#5dd0ed}}
+@keyframes load-scan{from{transform:translateX(-85%)}to{transform:translateX(210%)}}
+@keyframes cover-scene{from{opacity:0}to{opacity:1}}
+@keyframes open-scene{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.scene-transition *::before{animation:none}}
+/* Pausing the simulation doesn't pause navigation. */
+.pause .scene-transition,.pause .scene-transition *,.held .transfer-track::before{animation-play-state:running!important}

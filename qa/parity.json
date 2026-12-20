@@ -1,9 +1,9 @@
 {
   "view": "默认视角，整屏 RGB 每通道 0 至 255，含新增的漫游与全息控件",
   "source": "6cfec8bffad15178b27b5fb90e64f172863262d861be17d88e2dcb07f500c1e6",
-  "runtime": "d04be52c64e4c5a69de1f164141d2c150d56e0a10087e79bcc9bb227790ddfde",
-  "singleFile": "28b9f8166e5275e9d7c8292ae57dd268596eacbdb59577382552dffff328d9ac",
-  "testedAt": "2026-12-20T10:07:52+08:00",
+  "runtime": "ba0707c810fdb9871e94f48bc38affe3b59a8b6a70b376b84fd5851d1815eaae",
+  "singleFile": "d12e9daea44964a1a33c6126de63d0b86cdf6880f3da779b108c1153fd57f3a6",
+  "testedAt": "2026-12-20T10:43:14+08:00",
   "screen": {
     "rectangle": [
       0,
@@ -11,11 +11,11 @@
       1920,
       1080
     ],
-    "meanAbsoluteErrorRGB": 14.3573,
+    "meanAbsoluteErrorRGB": 14.3638,
     "rmsByChannel": [
-      32.4675,
-      28.7024,
-      29.125
+      32.2262,
+      28.3591,
+      28.8963
     ]
   },
   "center": {
@@ -25,11 +25,11 @@
       1405,
       916
     ],
-    "meanAbsoluteErrorRGB": 38.8243,
+    "meanAbsoluteErrorRGB": 38.9228,
     "rmsByChannel": [
-      54.2353,
-      46.3776,
-      48.1745
+      54.506,
+      46.5023,
+      48.2405
     ]
   },
   "slots": {
@@ -40,11 +40,11 @@
         1920,
         106
       ],
-      "meanAbsoluteErrorRGB": 0.3467,
+      "meanAbsoluteErrorRGB": 0.252,
       "rmsByChannel": [
-        7.8886,
-        4.1759,
-        4.0097
+        6.5122,
+        3.9084,
+        3.4666
       ]
     },
     "profile": {
@@ -68,11 +68,11 @@
         426,
         727
       ],
-      "meanAbsoluteErrorRGB": 0.2169,
+      "meanAbsoluteErrorRGB": 0.2168,
       "rmsByChannel": [
-        0.8294,
-        0.6631,
-        1.0004
+        0.8287,
+        0.6638,
+        0.9966
       ]
     },
     "flow": {
@@ -82,9 +82,9 @@
         426,
         1056
       ],
-      "meanAbsoluteErrorRGB": 0.1752,
+      "meanAbsoluteErrorRGB": 0.1751,
       "rmsByChannel": [
-        0.5634,
+        0.5628,
         0.4157,
         0.5558
       ]
@@ -127,7 +127,7 @@
       "meanAbsoluteErrorRGB": 0.2097,
       "rmsByChannel": [
         0.8248,
-        0.5603,
+        0.5602,
         0.6611
       ]
     }

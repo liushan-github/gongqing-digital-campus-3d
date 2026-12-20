@@ -1,0 +1,77 @@
+/* A fixed reading plane keeps the text sharp while the camera moves. */
+.tour .study-card{
+  --rim:polygon(15px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 15px);
+  --key:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);
+  position:absolute;z-index:3;right:36px;top:52%;bottom:auto;transform:translateY(-50%);isolation:isolate;
+  width:386px;padding:0 22px 16px;color:#edfbff;font-size:16px;
+  background:none;box-shadow:none;border:none;border-radius:0;
+}
+.study-card::before,.study-card::after{
+  content:"";position:absolute;pointer-events:none;clip-path:var(--rim);
+}
+.study-card::before{
+  z-index:-2;inset:0;background:linear-gradient(135deg,#93ffe0,#408897 19%,#326379 48%,#2b5469 78%,#6cebd5);
+}
+.study-card::after{
+  z-index:-1;inset:1px;
+  background:
+    linear-gradient(90deg,#91feda,#40c6be 65%,transparent) 0 0 / 57% 2px no-repeat,
+    linear-gradient(transparent,#78f6d9 25%,#78f6d9 75%,transparent) 0 22px / 2px 40px no-repeat,
+    repeating-linear-gradient(115deg,#52d5c5 0 2px,transparent 2px 5px) 22px calc(100% - 9px) / 28px 5px no-repeat,
+    linear-gradient(90deg,transparent,#5cf2d1) right bottom / 108px 2px no-repeat,
+    linear-gradient(110deg,#125660ba,#11577335 61%,transparent) 0 0 / 100% 50px no-repeat,
+    linear-gradient(145deg,#082838f7,#031a2bf7 54%,#0a293af9);
+}
+.study-card :is(header,footer,button){display:flex;align-items:center}
+.study-card svg{width:18px;height:18px;stroke-width:1.8}
+.study-card header{
+  height:50px;gap:10px;justify-content:flex-start;letter-spacing:.065em;color:#99ffe1;border:none;padding:0;
+}
+.study-card header>svg{width:21px;height:21px}
+.study-card header .leaf-count{
+  margin-left:auto;font:500 15px/1 "Avenir Next",sans-serif;letter-spacing:.1em;
+  color:#a5c6d7;font-variant-numeric:tabular-nums;
+}
+.leaf-count b{color:#cbfff2;font-size:19px}
+.leaf-track{display:flex;gap:4px}
+.leaf-track i{height:2px;flex:1;background:#366075;transform:skewX(-32deg)}
+.leaf-track i[data-filled=true]{background:linear-gradient(90deg,#38b5c2,#7dffdc);box-shadow:0 0 7px #32e5c263}
+.study-card h3{font-size:23px;margin:17px 0 8px;letter-spacing:.05em;line-height:1.4}
+.study-card p{color:#dceef6;font-size:18px;line-height:1.78;text-align:justify;margin:0}
+.study-card.reader p{min-height:4lh}
+.study-card.lecture p{min-height:5lh}
+.study-card footer{gap:8px;margin-top:16px;justify-content:flex-end}
+.study-card footer::before{content:"";height:1px;flex:auto;background:linear-gradient(90deg,#68cebb90,#60afcc25)}
+.tour .study-card button,.stage .study-card button.primary{
+  flex:none;gap:7px;justify-content:center;min-height:var(--control);min-width:var(--control);
+  border-radius:0;padding:4px 10px;clip-path:var(--key);
+  color:#d3f6ff;font-size:15px;font-weight:550;
+  background:linear-gradient(#164153,#0b3146);box-shadow:inset 0 0 0 1px #629da375;
+}
+.study-card footer :is([data-back],[data-next]){width:42px;padding:0}
+.study-card footer :is([data-back],[data-next]) svg{width:21px;height:21px}
+.study-card button:disabled{cursor:default;opacity:.44}
+.tour .study-card header button{margin-left:auto;background:none;box-shadow:none;padding:0;min-height:var(--control)}
+.tour .study-card [data-listen]{order:-1;color:#98ffdd;padding-inline:10px}
+.study-card.loan{width:410px;bottom:auto}
+.study-card.loan header{border-bottom:1px solid #55d9c870}
+.study-card.loan .loan-limit{margin:10px 0;font-size:15px;color:#adcfdb}
+.study-card.loan .volume{
+  width:100%;height:48px;justify-content:flex-start;gap:12px;padding:0 12px;margin:5px 0;
+  border:0;background:linear-gradient(90deg,#14506a6e,#13567729);box-shadow:none;font-size:17px;
+}
+.study-card .volume i{
+  width:21px;height:29px;flex:none;border-radius:1px;
+  box-shadow:inset 2px 0 #0003,inset 3px 0 #fff4,inset 0 -2px #eddcc5,0 1px 3px #03182c;
+}
+.study-card .volume i::before{content:"";display:block;margin:7px 4px 0 6px;height:1px;background:#f3d9a2;box-shadow:0 3px #f3d9a2}
+.study-card .volume small{margin:0 0 0 auto;font-weight:400;font-size:14px;color:#b6d3dd}
+.study-card .volume :is(em,svg){margin:0;width:32px;text-align:center;font-size:15px;color:#97f6d9}
+.study-card .volume[aria-pressed=true],.stage .study-card button.primary{
+  color:#b1ffe9;background:linear-gradient(110deg,#11625f,#0d434d);box-shadow:inset 0 0 0 1px #67f6d590,inset 3px 0 #69f5d4;
+}
+.study-card.loan .excerpt{margin:14px 0 0;font-size:16px;line-height:1.7;color:#c7e1eb}
+.study-card.loan footer button{font-size:16px;padding:5px 11px}
+.stage .study-card button:not(:disabled):is(:hover,:focus-visible){
+  background:linear-gradient(120deg,#127773,#145560);box-shadow:inset 0 0 0 1px #a3ffe0;color:white;
+}

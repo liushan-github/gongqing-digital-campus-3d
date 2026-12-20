@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {BookOpen,BookMarked,Check,ChevronRight,ChevronLeft,Hand,GraduationCap,Armchair,Volume2,Square,X,Trees,CornerUpLeft,HandHeart,ArrowUpFromLine,DoorOpen} from 'lucide-react'
 import {books,lesson,initialStudy,type Study,type Room} from './lessons'
 import './tour.css'
+import './study-hud.css'
 
 const loanKey='gq.campus.local-loan.v1'
 export function loadStudy():Study{
@@ -100,32 +101,37 @@ export function CampusLife({life,go,allowActions,perform}:{life:Activities,go:(i
         <button data-go={id} onClick={()=>go(id)} key={id}><Icon/><span>{title}<small>{text}</small></span><ChevronRight/></button>)}
     </div>}
     {panel==='actions'&&<div className={'gestures '+(allowActions?'attached':'')} role="group" aria-label="人物动作">
-      {seated?<><button data-action="stand" onClick={stand} title="起身" aria-label="起身"><CornerUpLeft/></button>
-        {!reading&&<button data-action="clap" onClick={applaud} title={clap?'停止鼓掌':'鼓掌'} aria-label={clap?'停止鼓掌':'鼓掌'}><HandHeart/></button>}</>:<>
-        <button data-action="jump" title="跳跃（空格）" aria-label="跳跃" onClick={()=>perform('jump')}><ArrowUpFromLine/></button>
-        {allowActions&&<button data-action="wave" title="挥手（G）" aria-label="挥手" onClick={()=>perform('wave')}><Hand/></button>}
-        {context&&<button onClick={()=>interact(context)} title={label} aria-label={label}><ActionIcon/></button>}</>}
+      {seated?<><button data-action="stand" onClick={stand} aria-keyshortcuts="E" aria-label="起身"><CornerUpLeft/></button>
+        {!reading&&<button data-action="clap" onClick={applaud} aria-label={clap?'停止鼓掌':'鼓掌'}><HandHeart/></button>}</>:<>
+        <button data-action="jump" aria-keyshortcuts="Space" aria-label="跳跃" onClick={()=>perform('jump')}><ArrowUpFromLine/></button>
+        {allowActions&&<button data-action="wave" aria-keyshortcuts="G" aria-label="挥手" onClick={()=>perform('wave')}><Hand/></button>}
+        {context&&<button onClick={()=>interact(context)} aria-keyshortcuts="E" aria-label={label}><ActionIcon/></button>}</>}
     </div>}
-    {panel==='books'&&lib?<section className="loan study-card">
+    {panel==='books'&&lib?<section className="loan study-card" aria-label="自助借阅">
       <header><BookMarked/><strong>自助借阅</strong><button aria-label="关闭书架" onClick={stop}><X/></button></header>
-      <p>{borrowed?'已借阅 1 本 · 还书后可再借':'馆藏选读 · 每次可借 1 本'}</p>
+      <p className="loan-limit">{borrowed?'已借阅 1 本 · 还书后可再借':'馆藏选读 · 每次可借 1 本'}</p>
       {books.map((b,i)=><button className="volume" data-book={i} key={i} aria-pressed={shelf===i} onClick={()=>setShelf(i)}>
-        <i style={{background:b.color}}/><span>{b.title}<small>{b.category}</small></span>{book===i?<em>已借</em>:shelf===i?<Check/>:<ChevronRight/>}
+        <i style={{backgroundColor:b.color}}/><span>{b.title}</span><small>{b.category}</small>{book===i?<em>已借</em>:shelf===i?<Check/>:<ChevronRight/>}
       </button>)}
-      <p>{selected.pages[0].slice(0,33)}…</p>
-      <footer>{borrowed?<><button data-return onClick={()=>patch({book:-1,page:0,clap:false})}>归还《{borrowed.title}》</button>
-        <button className="primary" data-read onClick={seated?stop:chair}>{seated?'继续阅读':'坐下阅读'}</button></>:
-        <button className="primary" data-borrow onClick={()=>{patch({book:shelf,page:0,clap:false});if(seated)stop()}}>借阅《{selected.title}》</button>}</footer>
-    </section>:seated&&(hall||reading)?<section className={'study-card '+(hall?'lecture':'reader')}>
-      <header>{hall?<GraduationCap/>:<BookOpen/>}<strong>{hall?'计算机图形学':borrowed.category}</strong><span>0{leaf+1} / 0{count}</span></header>
+      <p className="excerpt" aria-live="polite">{selected.pages[0].slice(0,33)}…</p>
+      <footer>{borrowed?<><button data-return onClick={()=>patch({book:-1,page:0,clap:false})}><CornerUpLeft/>归还《{borrowed.title}》</button>
+        <button className="primary" data-read onClick={seated?stop:chair} data-tip={'阅读《'+borrowed.title+'》'}><BookOpen/>{seated?'继续阅读':'坐下阅读'}</button></>:
+        <button className="primary" data-borrow onClick={()=>{patch({book:shelf,page:0,clap:false});if(seated)stop()}}><BookMarked/>借阅《{selected.title}》</button>}</footer>
+    </section>:seated&&(hall||reading)?<section className={'study-card '+(hall?'lecture':'reader')} aria-label={hall?'课堂讲义':'图书阅读'}>
+      <header>{hall?<GraduationCap/>:<BookOpen/>}<strong>{hall?'计算机图形学':borrowed.category}</strong>
+        <span className="leaf-count"><b>{String(leaf+1).padStart(2,'0')}</b> / {String(count).padStart(2,'0')}</span>
+      </header>
+      <div className="leaf-track" aria-hidden="true">{Array.from({length:count},(_,i)=><i key={i} data-filled={i<=leaf}/>)}</div>
       <h3>{hall?current.title:borrowed.title}</h3>
       <p aria-live="polite">{hall?current.text:borrowed.pages[page]}</p>
-      {hall&&<Narrate key={slide} text={current.text}/>}
-      <footer><button data-back disabled={!leaf} onClick={()=>turn(leaf-1)}><ChevronLeft/>上一页</button>
-        <button data-next disabled={leaf===count-1} onClick={()=>turn(leaf+1)}>下一页<ChevronRight/></button></footer>
+      <footer>
+        {hall&&<Narrate key={slide} text={current.text}/>}
+        <button data-back aria-label="上一页" disabled={!leaf} onClick={()=>turn(leaf-1)}><ChevronLeft/></button>
+        <button data-next aria-label="下一页" disabled={leaf===count-1} onClick={()=>turn(leaf+1)}><ChevronRight/></button>
+      </footer>
     </section>:null}
     {context&&!panel&&<div className="context-bar" role="group" data-anchor={context} aria-label={label}>
-      <button className="primary" data-interact aria-label={label+' (E)'} aria-keyshortcuts="E" onClick={()=>interact(context)}>
+      <button className="primary" data-interact data-tip={label} aria-label={label+' (E)'} aria-keyshortcuts="E" onClick={()=>interact(context)}>
         <ActionIcon/><kbd>E</kbd>
       </button>
       {lib&&(!context.startsWith('shelf')||seated)&&<button data-books aria-label={borrowed?'我的借阅':'挑选书籍'} onClick={browse}><BookMarked/></button>}

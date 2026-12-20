@@ -23,11 +23,10 @@ const level=(name,from,to=1)=>page.waitForFunction(([name,from,to])=>{
   const n=Number(document.querySelector('.world').dataset[name])
   return n>=from&&n<=to
 },[name,from,to])
-// The overview has an inline timeline. During roaming only the weather
-// popover owns those controls, and it must not cover the sampled frames.
+// Both camera modes use the same timeline. Hide it before sampling a frame.
 async function climatePanel(open){
-  const toggle=qs('[data-tool=weather]')
-  if(!await toggle.isVisible())return
+  const toggle=qs('[data-tool=weather]:visible')
+  await toggle.waitFor()
   const slider=qs('.timeline input')
   if(await slider.isVisible()!==open)await toggle.click()
   await slider.waitFor({state:open?'visible':'hidden'})
@@ -92,6 +91,7 @@ async function landing(kind){
   console.log(kind+'-landing',snap.state.impactAge,snap.state.contact)
 }
 async function capture(name,save=true){
+  await qs('.scene-transition[data-active=true]').waitFor({state:'detached'})
   const s=await state()
   const png=await page.screenshot({path:save?'qa/'+name+'.png':undefined})
   // A fixed patch of roadway just to the left of the character.
@@ -104,6 +104,8 @@ async function capture(name,save=true){
 try{
   await page.goto(pathToFileURL(artifact).href)
   await when('ready',true)
+  assert.ok(await qs('.timeline input').isHidden())
+  await climatePanel(true)
   const slider=await qs('.timeline input').boundingBox()
   const y=slider.y+slider.height*.5
   await page.mouse.move(slider.x+slider.width*.68,y)
@@ -118,7 +120,8 @@ try{
   await time(1230)
   await weather('cloud')
   await weather('mist')
-  await click('[title="恢复默认光照和天气"]')
+  await climatePanel(true)
+  await click('[aria-label="恢复默认光照和天气"]')
   await when('weather','clear')
   await when('minutes',990)
   await click('.enter button')
@@ -139,12 +142,12 @@ try{
   await weather('rain')
   await level('wetness',.16)
   assert.equal(+(await state()).puddles,0)
-  await click('.tourbar [title=暂停动效]')
+  await click('.tourbar [aria-label=暂停动效]')
   await page.waitForTimeout(140)
   const paused=await state()
   await page.waitForTimeout(600)
   assert.equal((await state()).wetness,paused.wetness)
-  await click('.tourbar [title=播放动效]')
+  await click('.tourbar [aria-label=播放动效]')
   await level('puddles',.62)
   const wet=await capture('weather-rain')
   assert.ok(Math.abs(dry-wet)>5)
@@ -171,6 +174,7 @@ try{
   await capture('tracks')
   await click('.ice-tour')
   await when('surface','water')
+  await qs('.scene-transition[data-active=true]').waitFor({state:'detached'})
   await page.keyboard.down('Shift')
   await page.keyboard.down('w')
   try{await level('speed',3.6,5)}finally{await page.keyboard.up('w');await page.keyboard.up('Shift')}

@@ -126,11 +126,8 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   const keys=new Set<string>(),motion=new T.Vector3(),player=new T.Vector3(-2.4,.09,95)
   let mode:Mode='orbit',prev:Site|undefined,prevLayer:Layer='overview'
   const lookDelta=new T.Vector2()
-  let stride=0,bob=0,boom=0
-  // The operator follows foot travel, while the optical axis leads a turn.
-  // Always add the lag before testing the whole path to the near plane.
-  let dollyAngle=0,pace=0,travel=0
-  const trail=new T.Vector3()
+  // The rig follows ground elevation and user input, never the gait cycle.
+  let boom=0,dollyAngle=0,eyeGround=NaN
   let facing=0,pitch=0,follow=4.6,heading=PI,portrait=false
   const at=aim.clone(),target=aim.clone(),goal=homeDelta.length()
   let yaw=azimuth,angle=yaw,tilt=elevation,elv=tilt,distance=goal,desired=goal
@@ -231,7 +228,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     dirty=true
   }
   function reset(){
-    boom=0
+    boom=0;eyeGround=NaN
     state().focus(undefined);prev=undefined;home()
     slide.reset();contact.reset()
     if(sitting>=0)return
@@ -241,7 +238,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   }
   let destination=''
   function teleport(id:string){
-    lookDelta.set(0,0);boom=0;bob=0
+    lookDelta.set(0,0);boom=0;eyeGround=NaN
     // A tour mode change can be waiting for the next animation frame.
     if(state().mode!==mode){destination=id;return}
     slide.reset();contact.reset()
@@ -260,7 +257,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     heading=PI;pitch=mode==='fly'?-.55:({admin:.197,hall:.21,library:.208,dorm:.19,lab:.17}[id]??.044);facing=0;dirty=true;portrait=false
   }
   function shore(){
-    boom=0
+    boom=0;eyeGround=NaN
     player.set(-58,.04,66);heading=-PI/2;facing=-PI/2;pitch=.105;portrait=false
     slide.reset();contact.reset()
   }
@@ -335,7 +332,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     if(e.type==='keydown')keys.add(e.code);else keys.delete(e.code)
     dirty=true
   }
-  function blur(){keys.clear();drag.clear();lookDelta.set(0,0);boom=bob=0;slide.reset();dirty=true}
+  function blur(){keys.clear();drag.clear();lookDelta.set(0,0);boom=0;eyeGround=NaN;slide.reset();dirty=true}
   function walk(dt:number){
     const held=(...codes:string[])=>Number(codes.some(c=>keys.has(c)))
     const forward=held('KeyW','ArrowUp')-held('KeyS','ArrowDown'),right=held('KeyD')-held('KeyA')
@@ -395,15 +392,12 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     el.dataset.portrait=String(portrait)
     const targetDir=new T.Vector3(sin(facing)*cos(pitch),sin(pitch),-cos(facing)*cos(pitch))
     camera.position.copy(player)
-    if(!flying)camera.position.y+=mode==='third'?1.42:(state().student==='male'?1.64:1.54)+(walker?.lift()??0)
-    if(mode==='first'&&!reduced){
-      const metres=Math.hypot(player.x-old.x,player.z-old.z)
-      stride+=metres*(sprint?3.03:4.24)
-      const walking=metres>0&&(forward||right)&&!walker?.lift()&&gripLoss<.25
-      bob+=((walking?sprint?.024:.014:0)-bob)*(1-Math.exp(-dt*10))
-      camera.position.y+=bob*sin(2*stride)
-      camera.position.x+=cos(facing)*bob*sin(stride)
-      camera.position.z+=sin(facing)*bob*sin(stride)
+    if(!flying){
+      // Ease kerbs and paving seams without moving the contact points. On a
+      // teleport or a large level change the new floor is authoritative.
+      if(!Number.isFinite(eyeGround)||reduced||Math.abs(eyeGround-player.y)>.28)eyeGround=player.y
+      else eyeGround+=(player.y-eyeGround)*(1-Math.exp(-dt*12))
+      camera.position.y=eyeGround+(mode==='third'?1.42:(state().student==='male'?1.64:1.54)+(walker?.lift()??0))
     }
     if(mode==='third'){
       const gesture=walker?.phase().action
@@ -417,7 +411,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       back.y=portrait?.025:Math.max(-.92,back.y+1.15)
       const smooth=!reduced&&!portrait&&boom>0
       if(!smooth){
-        dollyAngle=facing;pace=0;travel=0;trail.setScalar(0)
+        dollyAngle=facing
       }else{
         // Bound yaw lag to 8 degrees so a sudden reversal remains controllable.
         const delta=facing-dollyAngle
@@ -426,16 +420,6 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
         const arcX=back.x*cos(lag)+back.z*sin(lag)
         back.z=back.z*cos(lag)-back.x*sin(lag)
         back.x=arcX
-        const displacement=old.sub(player)
-        trail.add(displacement).multiplyScalar(Math.exp(-dt*(room?5.8:4.9))).clampLength(0,room?.29:.62)
-        const distanceMoved=Math.hypot(displacement.x,displacement.z)
-        const grounded=gripLoss<.25&&!(walker?.lift())
-        travel+=distanceMoved*(sprint?2.89:4.01)
-        pace+=((grounded?Math.min(distanceMoved/Math.max(.001,dt),3):0)-pace)*(1-Math.exp(-dt*6.8))
-        const sway=(.017*sin(travel)+.011*sin(travel*.48))*pace
-        back.x+=trail.x+sway*cos(facing)
-        back.z+=trail.z+sway*sin(facing)
-        back.y+=.012*pace*sin(2*travel-.38)+.009*pace*sin(travel*.57)
       }
       // Probe a buffered line, including the near plane. Prefer the main
       // angle. In tight corners try either shoulder before clipping the model.
@@ -468,7 +452,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
         const lead=clamp(facing-dollyAngle,-.14,.14)*Math.min(1.82,boom*.53)
         const offset=room?0:Math.min(1.34,boom*.32)
         look.addScaledVector(new T.Vector3(cos(facing),0,sin(facing)),offset+lead)
-        look.y+=.014*pace*sin(travel*.42)+.19*(walker?.lift()??0)
+        look.y+=eyeGround-player.y+.19*(walker?.lift()??0)
       }
       camera.lookAt(look)
     }else {camera.fov=flying?57:room?58:64;camera.lookAt(camera.position.clone().add(targetDir))}
@@ -544,7 +528,6 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
         const attached=(onLake||bank)&&point.z>0&&point.z<1&&Math.abs(point.x)<1&&Math.abs(point.y)<1
         ice.dataset.attached=String(attached)
         ice.setAttribute('aria-label',onLake?'返回岸边':'冰面滑行')
-        ice.title=onLake?'返回岸边':'冰面滑行'
         ice.style.left=attached?clamp((1+point.x)*960+(onLake?154:0),300,1800)+'px':''
         ice.style.top=attached?clamp((1-point.y)*540-30,204,987)+'px':''
       }
@@ -564,7 +547,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       visible=true
     }else if(zone&&interior.anchor(zone,point)){
       point.project(camera)
-      x=(1+point.x)*960;y=(1-point.y)*540-28
+      x=(1+point.x)*960;y=(1-point.y)*540-13
       visible=Math.abs(point.x)<1.02&&point.z<1&&point.z>0&&point.y<.8&&point.y> -1.18
     }
     target.style.visibility=visible?'visible':'hidden'
@@ -585,7 +568,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       if(!s.labels||primary&&!defaultMark&&u.home.value>.5||mode!=='orbit'&&site!==s.active){pin.style.visibility='hidden';continue}
       point.copy(s.layer==='overview'&&defaultMark?anchors[i]:point.set(site.x,site.alt,site.z)).project(camera)
       const x=960*(1+point.x),y=540*(1-point.y)
-      const w=pin.offsetWidth,h=pin.offsetHeight,l=Math.round(x-w/2),t=Math.round(y-h-26)
+      const w=pin.offsetWidth,h=pin.offsetHeight,l=Math.round(x-w/2),t=Math.round(y-h-7)
       const hidden=point.z< -1||point.z>1||l<438||l+w>1482||t<(s.layer!=='overview'&&!s.active?268:210)||y>(s.active?784:910)
         ||(l+w>1410&&y>695)||rects.some(([a,b,c,d])=>l+w+6>a&&l-6<c&&y>b&&t<d)
       pin.style.visibility=hidden?'hidden':'visible'
@@ -623,7 +606,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   }
   function animate(t:number){
     frame=requestAnimationFrame(animate)
-    if(document.hidden||t-last<15||!loaded)return
+    if(document.hidden||t-last<15||!loaded||el.dataset.cover)return
     const wallTime=last?Math.min(.35,(t-last)/1000):0
     const dt=Math.min(.1,wallTime);last=t
     const s=state()

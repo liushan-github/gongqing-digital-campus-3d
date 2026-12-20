@@ -1,0 +1,121 @@
+/* The cut corners belong to the two paint layers. Clipping the entire
+   rail would also clip its popover and the keyboard focus ring. */
+.tourbar,.atmosphere,.instruments,.destinations,.detail{
+  isolation:isolate;
+  padding:5px 21px;
+  --chassis:polygon(11px 0,calc(100% - 11px) 0,100% 11px,100% calc(100% - 11px),
+    calc(100% - 11px) 100%,11px 100%,0 calc(100% - 11px),0 11px);
+}
+:is(.tourbar,.atmosphere,.instruments,.destinations,.detail)::before,
+:is(.tourbar,.atmosphere,.instruments,.destinations,.detail)::after{
+  content:"";position:absolute;pointer-events:none;clip-path:var(--chassis);
+}
+:is(.tourbar,.atmosphere,.instruments,.destinations,.detail)::before{
+  inset:0;z-index:-2;
+  background:
+    linear-gradient(90deg,#b0ffec,#3cb8ad 18px,#275c79 14%,#4795aa 43%,#93ffdb 50%,#4795aa 57%,#275c79 86%,#3cb8ad calc(100% - 18px),#b0ffec);
+}
+:is(.tourbar,.atmosphere,.instruments,.destinations,.detail)::after{
+  inset:1px;z-index:-1;
+  --ticks:repeating-linear-gradient(112deg,#64ecd6 0 2px,transparent 2px 4px);
+  --glint:linear-gradient(90deg,transparent,#54c6bd 24%,#a4ffe4 50%,#54c6bd 76%,transparent);
+  background:
+    var(--ticks) left 5px center / 10px 11px no-repeat,
+    var(--ticks) right 5px center / 10px 11px no-repeat,
+    var(--glint) center bottom / 96px 1px no-repeat,
+    linear-gradient(#54f7d2,#59bcc4) left top / 38px 2px no-repeat,
+    linear-gradient(#54f7d2,#59bcc4) right top / 38px 2px no-repeat,
+    linear-gradient(90deg,#13696f70,transparent 10%,transparent 90%,#13696f70),
+    linear-gradient(180deg,#0c3547f7,#062536fb 44%,#041a2bfb 55%,#082638fa);
+}
+:is(.scene-rail .instruments,.tourbar,.weather-options) button{
+  position:relative;isolation:isolate;
+  transition:color .15s ease;
+}
+:is(.scene-rail .instruments,.tourbar,.weather-options) button::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(180deg,#22868c3d,#24cfa936);
+  clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
+  opacity:0;transition:opacity .15s ease;
+}
+:is(.scene-rail .instruments,.tourbar,.weather-options) button:is(:hover,:focus-visible)::before{opacity:1}
+:is(.scene-rail .instruments,.tourbar,.weather-options) button:is(:hover,:focus-visible){
+  color:#bcffef;
+}
+:is(.scene-rail .instruments,.tourbar,.weather-options) button:is([aria-pressed=true],[aria-expanded=true]){
+  color:#a1ffe0;text-shadow:0 0 9px #34ecb857;
+}
+:is(.scene-rail .instruments,.tourbar,.weather-options) button:is([aria-pressed=true],[aria-expanded=true])::before{
+  opacity:1;
+  background:
+    linear-gradient(90deg,transparent,#83ffdc 27%,#c9fff2 50%,#83ffdc 73%,transparent) center bottom / 84% 2px no-repeat,
+    radial-gradient(ellipse at 50% 115%,#29efb950,transparent 73%),
+    linear-gradient(#19636391,#0e655c9e);
+  box-shadow:inset 0 0 0 1px #6ef5cd76;
+}
+:is(.scene-rail .instruments,.tourbar,.weather-options) button:is([aria-pressed=true],[aria-expanded=true]) svg{filter:drop-shadow(0 0 4px #42f6ba68)}
+.stage-hint{
+  --hint-bg:#042234fa;
+  position:absolute;z-index:20;pointer-events:none;white-space:nowrap;
+  display:flex;gap:10px;align-items:center;
+  padding:6px 12px;border:1px solid #47999e;border-radius:4px;
+  background:var(--hint-bg);color:#e9fffb;font-size:15px;line-height:1.45;
+  box-shadow:0 4px 14px #00101c9e,inset 2px 0 0 #69f7cd;
+}
+.stage-hint[hidden],.stage-hint kbd[hidden]{display:none}
+.stage-hint kbd{font:600 13px/19px system-ui;color:#a7ffe4;padding:0 5px;border:1px solid #429489;background:#10514f;border-radius:3px}
+
+.scene-rail button{position:relative;isolation:isolate}
+
+/* Each primary action sits on its own bevel, with open space between groups. */
+.scene-rail{gap:10px;align-items:center;bottom:23px;filter:drop-shadow(0 4px 8px #02101c7d)}
+.scene-rail .layers:not(:only-child){gap:5px;margin:0;padding:0;border:none}
+.scene-rail :is(.layers,.enter) button,.scene-rail>button{
+  --rim:linear-gradient(135deg,#69c9c6,#39657b 24%,#2f6376 64%,#53bdb2);
+  --face:linear-gradient(176deg,#104257f5,#082538f9 62%,#0a3044);
+  --bevel:polygon(10px 0,100% 0,100% calc(100% - 9px),calc(100% - 10px) 100%,0 100%,0 9px);
+  height:calc(var(--control) + 6px);min-width:46px;padding-inline:16px;letter-spacing:.045em;
+  color:#d9eef9;font-weight:500;
+}
+.scene-rail .enter button{
+  --bevel:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 10px) 100%,13px 100%,0 60%);
+  padding-inline:19px 16px;
+}
+.scene-rail>button.weather-summary{padding-inline:12px;letter-spacing:.02em;font-weight:600;margin-right:-5px}
+.scene-rail>button.scene-tools{
+  --bevel:polygon(10px 0,100% 0,100% 60%,calc(100% - 13px) 100%,0 100%,0 9px);
+  padding-inline:15px;
+}
+.scene-rail :is(.layers,.enter) button svg,.scene-rail>button.scene-tools svg{height:18px;width:18px;color:#81e8d6}
+.scene-rail :is(.layers,.enter) button::before,.scene-rail>button::before,
+.scene-rail :is(.layers,.enter) button::after,.scene-rail>button::after{
+  content:"";position:absolute;z-index:-2;opacity:1;pointer-events:none;inset:0;clip-path:var(--bevel);background:var(--rim);
+  width:auto;height:auto;box-shadow:none;border-radius:0;
+}
+.scene-rail :is(.layers,.enter) button::after,.scene-rail>button::after{
+  z-index:-1;inset:1px;
+  background:
+    linear-gradient(90deg,transparent,#80ffe09e,transparent) left top / 75% 1px no-repeat,
+    linear-gradient(90deg,transparent,var(--strip,#51aca980),transparent) center bottom / 78% 2px no-repeat,
+    radial-gradient(ellipse at 50% 120%,var(--glow,#1fc6db10),transparent 75%),var(--face);
+}
+.scene-rail :is(.layers,.enter) button:is(:hover,:focus-visible,[aria-pressed=true]),
+.scene-rail>button:is(:hover,:focus-visible,[aria-expanded=true]){
+  --rim:linear-gradient(135deg,#d2fff4,#45ddc2 38%,#438697 69%,#82ffe5);
+  --face:linear-gradient(170deg,#106367,#083b47 62%,#0c504f);
+  --strip:#a2ffdd;--glow:#2af9ba50;color:#dafff4;
+}
+.scene-rail .layers button[aria-pressed=true] svg{color:#c6ffeb}
+.stage .scene-rail .scene-tools[data-adjusted=true]{color:#a9ffde;--strip:#adffcb;--glow:#21e9bb59}
+.stage .scene-rail .scene-tools[data-adjusted=true] svg{color:#acffdc}
+.stage .detail{padding:13px 28px;background:none;border:none;border-radius:0;box-shadow:none}
+.stage .detail>div+div{padding-left:20px;border-left:1px solid #7cbabd59}
+.stage .detail strong{color:#a2ffe1}
+.stage .detail>button:last-child{color:#abdbde}
+.stage .pin{
+  border:none;border-radius:0;box-shadow:inset 0 0 0 1px #66dccb9c,inset 3px 0 0 #8affdc;
+  clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,7px 100%,0 calc(100% - 7px));
+}
+.stage .pin:is(:hover,:focus-visible,[aria-pressed=true]){box-shadow:inset 0 0 0 1px #b8ffea,inset 4px 0 #aaffe5;color:white}
+.stage .pin.energy{box-shadow:inset 0 0 0 1px #ecb176aa,inset 3px 0 #ffcf83}
+.stage .pin.people{box-shadow:inset 0 0 0 1px #5bb2ebad,inset 3px 0 #8ae8ff}

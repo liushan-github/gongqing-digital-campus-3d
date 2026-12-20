@@ -18,6 +18,11 @@ page.on('pageerror',e=>report.errors.push(e.message.slice(0,150)))
 page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text().slice(0,200))})
 const when=q=>page.locator(q).waitFor()
 const click=q=>page.locator(q).click()
+async function clickTool(name){
+  const control=page.locator('[aria-label="'+name+'"]')
+  if(process.argv[2]&&!await control.count())return click('[title="'+name+'"]')
+  await control.click()
+}
 const state=()=>page.locator('.world').evaluate(n=>({...n.dataset,camera:n.dataset.camera+document.querySelector('.map-person').style.transform}))
 const next=last=>page.waitForFunction(prev=>document.querySelector('.world').dataset.camera+document.querySelector('.map-person').style.transform!==prev, last)
 async function measure(selector){
@@ -69,12 +74,30 @@ async function run(name,x,y,delta,clip){
 try{
   await page.goto(process.env.PREVIEW||pathToFileURL(input).href)
   await when('.world[data-ready=true][data-walker=hidden]')
-  await measure('.layers');await measure('.atmosphere')
-  await click('[title=隐藏标注]')
+  // A previous build may be passed explicitly as a comparison baseline.
+  const collapsible=await page.locator('.scene-rail [data-tool=scene]').isVisible()
+  if(!process.argv[2])assert.ok(collapsible)
+  if(collapsible){
+    assert.ok(await page.locator('.atmosphere').isHidden())
+    assert.ok(await page.locator('.instruments').isHidden())
+  }
+  if(await page.locator('.scene-rail').isVisible())await measure('.scene-rail')
+  await measure('.layers')
+  if(collapsible)await click('.scene-rail [data-tool=weather]')
+  await when('.atmosphere')
+  await measure('.atmosphere')
+  if(collapsible)await click('.scene-rail [data-tool=scene]')
+  if(collapsible||await page.locator('.instruments').isVisible()){
+    await when('.instruments')
+    await measure('.instruments')
+  }
+  await clickTool('隐藏标注')
+  if(collapsible)await click('.scene-rail [data-tool=scene]')
   const clip={x:520,y:292,width:872,height:530}
   await run('campus',914,593,.015625,clip)
   await run('courts',836,622,.015625,clip)
-  await click('[title=复位视角]')
+  if(collapsible)await click('.scene-rail [data-tool=scene]')
+  await clickTool('复位视角')
   await click('.enter button')
   await when('.world[data-walker=ready]')
   await measure('.tourbar')
