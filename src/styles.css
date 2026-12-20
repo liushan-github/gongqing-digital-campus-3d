@@ -25,9 +25,9 @@ em,i{font-style:normal}
 .clock button svg{width:22px}
 .extra{color:#a3c9d6;font-size:15px;font-weight:400;letter-spacing:.04em;white-space:nowrap}
 .locate{color:var(--jade);gap:4px}
-.switch{border:1px solid #327276;border-radius:5px;overflow:hidden}
+.switch{border:1px solid #327276;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);overflow:hidden}
 .switch button{padding:3px 12px;line-height:21px;font-size:15px}
-.switch button[aria-pressed=true]{background:#266c69;color:#aeffe0}
+.switch button[aria-pressed=true]{background:linear-gradient(155deg,#1f7169,#105051);box-shadow:inset 0 -2px #65e2c6;color:#aeffe0}
 .facts{display:grid;grid-template-columns:1fr 1fr;flex:1;align-items:center;gap:0 14px;padding:0 4px}
 .facts>div{display:flex;align-items:center;gap:13px;font-size:16px;color:#b2ccdc}
 .facts svg,.services svg{color:var(--jade);stroke-width:1.65}
@@ -67,7 +67,7 @@ small{color:#a1c8d0;font:400 15px/1.2 "PingFang SC",sans-serif;margin-left:5px}
 .key i{width:16px;height:3px;background:var(--jade);margin-left:13px}
 .key i:last-of-type{background:#50aaff}
 .key>span{margin-right:auto}
-.tip{position:absolute;bottom:27px;font-size:14px;padding:6px 10px;border:1px solid #467784;border-radius:3px;background:#041c2c;pointer-events:none}
+.tip{position:absolute;bottom:27px;font-size:14px;padding:6px 10px;border:1px solid #488797;clip-path:polygon(5px 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%,0 5px);box-shadow:inset 2px 0 #61ebc3;background:#041c2c;pointer-events:none}
 .seatbody,.seats>div{display:flex;align-items:center;justify-content:space-between}
 .seatbody{gap:22px}
 .dial{width:124px;height:124px;padding:10px;border-radius:50%;box-shadow:0 0 20px #58dfc525;position:relative;flex-shrink:0}
@@ -98,7 +98,7 @@ small{color:#a1c8d0;font:400 15px/1.2 "PingFang SC",sans-serif;margin-left:5px}
 .pin b{display:block;color:var(--jade);font:600 17px/1.4 'Avenir Next',sans-serif}
 .pin.energy b{color:#ffcd81}
 .pin[aria-pressed=true],.pin:hover{color:#fff2c8;border-color:#ffc272;background:#4c3f2e}
-.stage{--rail-bg:linear-gradient(110deg,#062434f5,#041c2cee);--rail-line:1px solid #72bfb958;--rail-radius:7px;--control:34px}
+.stage{--control:34px;--cut-key:polygon(5px 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%,0 5px)}
 .scene-rail,.detail{position:absolute;bottom:22px;left:50%;transform:translateX(-50%)}
 .scene-rail,.layers{display:flex;align-items:center;gap:2px;white-space:nowrap}
 .scene-rail button,.instruments button{display:flex;align-items:center;justify-content:center;font-size:16px;gap:7px;height:var(--control);padding:0 13px;min-width:var(--control);color:#ccdfeb;letter-spacing:.015em;border-radius:4px;border:0;background:none;box-shadow:none}
@@ -125,7 +125,6 @@ small{color:#a1c8d0;font:400 15px/1.2 "PingFang SC",sans-serif;margin-left:5px}
 .pause *,.pause *:before,.pause *:after,.held *:after{animation-play-state:paused!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}}
 .poster{position:absolute;inset:0;object-fit:cover;opacity:.6}
-.offline{background:#021827ed;padding:30px;border-radius:10px;border:1px solid #306a78}
 .offline button:hover{color:var(--jade)}
 /* The component owns its full outline, including its corner radius. */
 div:has(>div>.dv-slot),div:has(>div>.stage){border-radius:0!important}
@@ -136,10 +135,7 @@ div:has(>div>.dv-slot),div:has(>div>.stage){border-radius:0!important}
 .headline>div{color:#d1eef6;text-shadow:0 1px 6px #021623}
 .pin{color:#f4fffc;border-color:#80f5d4bf;background:linear-gradient(#0d4752f5,#072533f7);font-weight:500;letter-spacing:.07em;box-shadow:0 3px 13px #00152555, inset 0 0 12px #5af7c213}
 .mode-toggle,.tourbar button,.tourbar,.guide,.legend,.pad button{display:flex;align-items:center;justify-content:center;gap:7px}
-.guide,.legend,.pad button{background:var(--rail-bg);border:var(--rail-line);color:#d8f4f5;border-radius:var(--rail-radius);box-shadow:0 4px 14px #021a292e}
-.pad button:active{color:var(--jade);background:#175857}
 .tool-caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.legend{position:absolute;bottom:113px;left:50%;transform:translateX(-50%);padding:10px 22px;font-size:15px}
 .legend b{width:95px;height:7px;border-radius:4px;background:linear-gradient(90deg,#28b5ff,#21ff91)}
 .stage[data-tab=energy] .legend b{background:linear-gradient(90deg,#ffce36,#ff4b09)}
 .stage[data-tab=energy] .headline>div:first-child strong{color:#ffc775}
@@ -159,10 +155,6 @@ body:has(.stage.roaming) div:has(>div>.dv-slot:not([data-slot=title])){visibilit
 .tourbar .view-mode[aria-pressed=true]{min-width:105px}
 .tourbar [data-tool=visit]{color:#9ff8d8}
 .tourbar [data-tool=visit] svg,.tourbar [data-tool=actions] svg{color:var(--jade)}
-.guide{bottom:31px;padding:14px 24px;color:#d3e6f3}
-.guide kbd{background:#174957;padding:2px 9px;font-size:17px;border-radius:5px;color:#b7ffe0}
-.pad{position:absolute;bottom:36px;right:40px;display:grid;gap:7px;grid-template-columns:repeat(3,54px)}
-.pad button{width:54px;height:54px;touch-action:none}
 .pad button:first-child{grid-area:1/2}
 .pad button:nth-child(2){grid-area:2/1}
 .pad button:nth-child(3){grid-area:2/2}
@@ -177,7 +169,7 @@ body:has(.stage.roaming) [data-block-id]:has(.dv-slot:not([data-slot=title])){vi
 .clock [role=status]{position:absolute;right:16px;bottom:0;font-size:15px;color:#ffdc98}
 .characters{display:flex;gap:1px}
 .characters button[data-student]{padding-inline:10px}
-.characters>span{display:none;position:absolute;left:37%;width:max-content;top:51px;white-space:nowrap;font-size:16px;background:#052139e6;border-radius:6px;padding:8px 13px}
+.characters>span{display:none;position:absolute;left:37%;width:max-content;top:57px;white-space:nowrap;font-size:16px}
 .world[data-walker=loading]~.tour .avatar-loading,.world[data-walker=error]~.tour .avatar-error{display:block}
 .characters .follow,.world[data-portrait=true]~.tour .characters .face{display:none}
 .world[data-portrait=true]~.tour .characters .follow{display:inline}
@@ -205,7 +197,7 @@ body:has(.stage.roaming) [data-block-id]:has(.dv-slot:not([data-slot=title])){vi
 .weather-options button[aria-pressed=false] span{display:none}
 .stage:not(.roaming):is([data-panel=weather],[data-panel=scene]) .detail{bottom:calc(58px + 2 * var(--control))}
 @media(pointer:coarse){.stage.roaming .atmosphere{top:161px}}
-.stage .legend{bottom:auto;top:218px;font-variant-numeric:tabular-nums;gap:12px;pointer-events:none;background:#042134d4;border-color:#8ac7cb47;padding:7px 16px}
+.stage .legend{position:absolute;top:219px;left:50%;transform:translateX(-50%);font-size:15px;font-variant-numeric:tabular-nums;gap:12px;pointer-events:none;height:39px}
 .stage .legend span{color:#accedd;font-size:14px}
 .stage .legend b{width:130px;height:7px;background:linear-gradient(90deg,#285bff,#00d6ff,#15f7a0,#ffe442,#ff742f,#ff2856)}
 .stage[data-tab=energy] .legend b{background:linear-gradient(90deg,#27e5ff,#ffd23d,#ff702d)}
@@ -213,13 +205,9 @@ body:has(.stage.roaming) [data-block-id]:has(.dv-slot:not([data-slot=title])){vi
 .stage[data-tab=people] .pin.people{background:linear-gradient(#113b56ec,#061830f5);border-color:#78cfffaa}
 .pin.people b{color:#b4f4ff}
 .gestures{position:absolute;display:flex;flex-direction:column;gap:4px}
-.surface-state{position:absolute;bottom:calc(100% + 9px);right:0;font:500 15px/1.45 "PingFang SC",sans-serif;color:#e8fcff;background:#042137df;border-radius:6px;padding:5px 12px;white-space:pre;pointer-events:none}
+.surface-state{position:absolute;bottom:calc(100% + 9px);right:0;font:500 15px/1.45 "PingFang SC",sans-serif;color:#e8fcff;white-space:pre;pointer-events:none}
 .surface-state:empty,.stage:has(.detail) .surface-state,.world[data-weather=clear][data-ice="0.000"][data-snow-cover="0.000"][data-wetness="0.000"]~.atmosphere .surface-state{display:none}
-.stage .legend{top:219px;height:39px}
 .stage[data-tab=people] .pin,.stage[data-tab=energy] .pin{padding:5px 10px;letter-spacing:.035em;font-size:15px}
 .stage[data-tab=people] .pin b,.stage[data-tab=energy] .pin b{font-size:16px}
-.stage .ice-tour{display:none;gap:8px;position:absolute;bottom:184px;left:50%;transform:translateX(-382px);align-items:center;padding:7px 14px;border:1px solid #91dcfc77;border-radius:7px;background:#062438eb;color:#c8f1ff;font-size:16px}
+.stage .ice-tour{display:none;position:absolute;align-items:center}
 .world[data-skate=true]~.tour .ice-tour{display:flex}
-.ice-tour:hover{background:#115a73}
-.ice-tour span:last-child,.world[data-surface=water]~.tour .ice-tour span:first-of-type{display:none}
-.world[data-surface=water]~.tour .ice-tour span:last-child{display:inline}

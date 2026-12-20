@@ -1,0 +1,76 @@
+{
+  "timeZone": "Asia/Shanghai",
+  "testedAt": "2026-12-20 10:49:50",
+  "sha256": "3851dcb0055039387f0800cf1a627af00b08e66601b8bf508202cbf550774eb9",
+  "status": "通过",
+  "errors": [],
+  "screens": {
+    "legend-people": {
+      "x": 778.8046875,
+      "y": 219,
+      "width": 362.390625,
+      "height": 39
+    },
+    "legend-energy": {
+      "x": 771.5859375,
+      "y": 219,
+      "width": 376.828125,
+      "height": 39
+    },
+    "map-compact": {
+      "x": 22,
+      "y": 769,
+      "width": 218,
+      "height": 289
+    },
+    "surface-hud": {
+      "x": 997.953125,
+      "y": 209,
+      "width": 272.84375,
+      "height": 31.75
+    },
+    "map-expanded": {
+      "x": 22,
+      "y": 520.625,
+      "width": 466.375,
+      "height": 537.375
+    },
+    "flight-help": {
+      "x": 619.0703125,
+      "y": 153,
+      "width": 681.859375,
+      "height": 37
+    },
+    "flight-pad": {
+      "x": 1741,
+      "y": 956,
+      "width": 148,
+      "height": 97
+    },
+    "walk-help": {
+      "x": 596.0703125,
+      "y": 153,
+      "width": 727.859375,
+      "height": 37
+    },
+    "walk-pad": {
+      "x": 1741,
+      "y": 956,
+      "width": 148,
+      "height": 97
+    },
+    "offline-panel": {
+      "x": 444.77777099609375,
+      "y": 241.7777862548828,
+      "width": 476.44439697265625,
+      "height": 208.87779235839844
+    }
+  },
+  "nativePicker": "base-select",
+  "mapIceGap": 25.625,
+  "touch": {
+    "coarse": true,
+    "width": 54,
+    "height": 54
+  }
+}

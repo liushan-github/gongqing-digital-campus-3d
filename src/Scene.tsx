@@ -2,7 +2,7 @@ import {SceneTransition} from './SceneTransition'
 import {SceneHint} from './SceneHint'
 import {CampusLife,useActivities} from './CampusLife'
 import type {Room} from './lessons'
-import {Compass,CloudSun,Hand,Keyboard,SlidersHorizontal,Snowflake} from 'lucide-react'
+import {Compass,CloudSun,Hand,Keyboard,Mouse,SlidersHorizontal,Snowflake} from 'lucide-react'
 import {Minimap} from './Minimap'
 import {Atmosphere,WeatherButton} from './Atmosphere'
 import type {Climate} from './weather'
@@ -201,12 +201,19 @@ export function Scene({active,layer,focus,setLayer}:Props){
         <Snowflake size={18}/><Footprints size={18}/>
       </button>
       <Minimap onVisit={jump}/>
-      <div className="guide"><kbd>W A S D</kbd> 移动　 拖动转向　 <kbd>Shift</kbd> 加速　 {mode==='fly'?<><kbd>Q / E</kbd> 降低 / 升高　</>:<><kbd>V</kbd> 切换人称　</>}<kbd>Esc</kbd> 返回</div>
-      <div className="pad">{dirKeys.slice(0,mode==='fly'?6:4).map(([key,Icon,name])=><button key={key} aria-label={name} aria-keyshortcuts={key.slice(3)}
+      <div className="guide" role="group" aria-label="操作说明">
+        <span><span className="guide-keys">{[...'WASD'].map(k=><kbd key={k}>{k}</kbd>)}</span>移动</span>
+        <span><Mouse size={17}/>拖动转向</span>
+        <span><kbd>Shift</kbd>加速</span>
+        {mode==='fly'?<><span><kbd>Q</kbd>下降</span><span><kbd>E</kbd>上升</span></>:<>
+          <span><kbd>V</kbd>切换人称</span><span><kbd>空格</kbd>跳跃</span></>}
+        <span><kbd>Esc</kbd>收起</span>
+      </div>
+      <div className="pad" role="group" aria-label="方向控制">{dirKeys.slice(0,mode==='fly'?6:4).map(([key,Icon,name])=><button key={key} aria-label={name} aria-keyshortcuts={key.slice(3)}
         onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);actions.current?.press(key,true)}}
         onLostPointerCapture={()=>actions.current?.press(key,false)}
         onPointerCancel={()=>actions.current?.press(key,false)}
-        onPointerUp={()=>actions.current?.press(key,false)}><Icon/></button>)}</div>
+        onPointerUp={()=>actions.current?.press(key,false)}><Icon/><kbd aria-hidden="true">{key.slice(3)}</kbd></button>)}</div>
     </aside>
     <SceneHint mode={mode} panel={panel}/>
   </section>

@@ -1,21 +1,21 @@
 /* The cut corners belong to the two paint layers. Clipping the entire
    rail would also clip its popover and the keyboard focus ring. */
-.tourbar,.atmosphere,.instruments,.destinations,.detail{
+.tourbar,.atmosphere,.instruments,.destinations,.detail,.guide,.legend,.surface-state,.offline,.characters>span{
   isolation:isolate;
   padding:5px 21px;
   --chassis:polygon(11px 0,calc(100% - 11px) 0,100% 11px,100% calc(100% - 11px),
     calc(100% - 11px) 100%,11px 100%,0 calc(100% - 11px),0 11px);
 }
-:is(.tourbar,.atmosphere,.instruments,.destinations,.detail)::before,
-:is(.tourbar,.atmosphere,.instruments,.destinations,.detail)::after{
+:is(.tourbar,.atmosphere,.instruments,.destinations,.detail,.guide,.legend,.surface-state,.offline,.characters>span)::before,
+:is(.tourbar,.atmosphere,.instruments,.destinations,.detail,.guide,.legend,.surface-state,.offline,.characters>span)::after{
   content:"";position:absolute;pointer-events:none;clip-path:var(--chassis);
 }
-:is(.tourbar,.atmosphere,.instruments,.destinations,.detail)::before{
+:is(.tourbar,.atmosphere,.instruments,.destinations,.detail,.guide,.legend,.surface-state,.offline,.characters>span)::before{
   inset:0;z-index:-2;
   background:
     linear-gradient(90deg,#b0ffec,#3cb8ad 18px,#275c79 14%,#4795aa 43%,#93ffdb 50%,#4795aa 57%,#275c79 86%,#3cb8ad calc(100% - 18px),#b0ffec);
 }
-:is(.tourbar,.atmosphere,.instruments,.destinations,.detail)::after{
+:is(.tourbar,.atmosphere,.instruments,.destinations,.detail,.guide,.legend,.surface-state,.offline,.characters>span)::after{
   inset:1px;z-index:-1;
   --ticks:repeating-linear-gradient(112deg,#64ecd6 0 2px,transparent 2px 4px);
   --glint:linear-gradient(90deg,transparent,#54c6bd 24%,#a4ffe4 50%,#54c6bd 76%,transparent);
@@ -58,12 +58,12 @@
   --hint-bg:#042234fa;
   position:absolute;z-index:20;pointer-events:none;white-space:nowrap;
   display:flex;gap:10px;align-items:center;
-  padding:6px 12px;border:1px solid #47999e;border-radius:4px;
+  padding:6px 12px;border:1px solid #47999e;clip-path:var(--cut-key);
   background:var(--hint-bg);color:#e9fffb;font-size:15px;line-height:1.45;
   box-shadow:0 4px 14px #00101c9e,inset 2px 0 0 #69f7cd;
 }
 .stage-hint[hidden],.stage-hint kbd[hidden]{display:none}
-.stage-hint kbd{font:600 13px/19px system-ui;color:#a7ffe4;padding:0 5px;border:1px solid #429489;background:#10514f;border-radius:3px}
+.stage-hint kbd{font:600 13px/19px system-ui;color:#a7ffe4;padding:0 5px;border:1px solid #429489;background:#10514f;clip-path:var(--cut-key)}
 
 .scene-rail button{position:relative;isolation:isolate}
 
@@ -119,3 +119,52 @@
 .stage .pin:is(:hover,:focus-visible,[aria-pressed=true]){box-shadow:inset 0 0 0 1px #b8ffea,inset 4px 0 #aaffe5;color:white}
 .stage .pin.energy{box-shadow:inset 0 0 0 1px #ecb176aa,inset 3px 0 #ffcf83}
 .stage .pin.people{box-shadow:inset 0 0 0 1px #5bb2ebad,inset 3px 0 #8ae8ff}
+
+/* Compact help rail and tactile, independently illuminated movement keys. */
+.stage .guide{top:calc(119px + var(--control));padding:7px 23px;gap:0;font-size:15px;color:#d6eef9}
+.guide>span,.guide-keys{display:flex;align-items:center;gap:7px}
+.guide>span+span{margin-left:13px;padding-left:13px;border-left:1px solid #60bbbc63}
+.guide .guide-keys{gap:2px}
+.guide svg{color:#77ffe2}
+.guide kbd,.mini-heading kbd{
+  background:linear-gradient(170deg,#1b565f,#0d3444);
+  box-shadow:inset 0 0 0 1px #62d9c76e,inset 0 -2px #53ccb740;
+  color:#a4ffdf;font:600 14px/23px system-ui;text-align:center;min-width:24px;padding:0 6px;
+  clip-path:var(--cut-key);
+}
+.pad{
+  --button:46px;position:absolute;bottom:27px;right:31px;
+  display:grid;gap:5px;grid-template-columns:repeat(3,var(--button));
+  filter:drop-shadow(0 3px 6px #00122670);
+}
+.pad button{
+  --bevel:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
+  --edge:linear-gradient(145deg,#92fff2,#428496 40%,#346279 66%,#76dcca);
+  --face:linear-gradient(155deg,#0f4658f7,#06283af8 45%,#052135f5);
+  isolation:isolate;position:relative;touch-action:none;
+  width:var(--button);height:var(--button);color:#d7faff;user-select:none;
+}
+.pad button::before,.pad button::after{
+  content:"";position:absolute;pointer-events:none;clip-path:var(--bevel);
+  inset:0;z-index:-2;background:var(--edge);
+}
+.pad button::after{
+  inset:1px;z-index:-1;
+  background:linear-gradient(90deg,transparent,#75eecebb,transparent) bottom center / 75% 2px no-repeat,
+    radial-gradient(ellipse at center bottom,#1b71826b,transparent 73%),var(--face);
+}
+.pad button svg{width:20px;height:20px;stroke-width:1.9;transform:translateY(-3px)}
+.pad button kbd{position:absolute;bottom:3px;font:600 10px/11px system-ui;color:#94ddcf}
+.pad button:nth-child(n+5){color:#7ef7cf;--face:linear-gradient(150deg,#0a5259,#052b38)}
+.pad button:is(:hover,:focus-visible,:active){--edge:linear-gradient(130deg,#dafff4,#52f8d1);--face:linear-gradient(145deg,#167b72,#0d4758);color:#fff}
+.pad button:active{translate:0 1px;--face:linear-gradient(135deg,#15aa91,#0b655f)}
+.stage .offline{padding:26px 30px 20px}
+.offline h2{font-size:22px;color:#b7ffea;letter-spacing:.08em}
+.offline button{border:0;background:linear-gradient(120deg,#104958,#0d3749);box-shadow:inset 0 -2px #52d1b86b;clip-path:var(--cut-key)}
+.offline button:is(:hover,:focus-visible){background:#146468}
+.stage .legend b{border-radius:0;transform:skewX(-20deg);mask-image:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 6px)}
+@media(pointer:coarse){
+  .pad{--button:54px;gap:7px}
+  .pad button kbd{display:none}
+  .pad button svg{width:24px;height:24px;transform:none}
+}
