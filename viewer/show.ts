@@ -6,13 +6,15 @@ import {glow} from '../src/surfaces'
 const $=(sel:string)=>document.querySelector<HTMLElement>(sel)!
 async function start(){
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'})
+  renderer.toneMapping=T.ACESFilmicToneMapping
+  renderer.toneMappingExposure=.93
   document.body.append(renderer.domElement)
   renderer.setPixelRatio(Math.min(2,devicePixelRatio))
   const world=new T.Scene(),camera=new T.PerspectiveCamera(26,innerWidth/innerHeight,.02,100)
   const controls=new OrbitControls(camera,renderer.domElement)
   controls.minDistance=.33;controls.maxDistance=12;controls.maxPolarAngle=1.83;controls.enableDamping=true
-  world.add(new T.HemisphereLight(0xe7efff,0xcad5e4,1.75))
-  for(const [x,y,z,power,color] of [[-3,4,5,2.3,0xfff0df],[4,1,3,1.02,0xdaedff],[.8,3,-4,3.15,0xd1fff6]]){
+  world.add(new T.HemisphereLight(0xe7efff,0xd9c6b2,1.18))
+  for(const [x,y,z,power,color] of [[-3.4,3,5,2.08,0xfff1e2],[4,1.4,3,.86,0xdbeaff],[1.1,2.4,-4,2.28,0xd6f0ff]]){
     const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);world.add(light)
   }
   const actors=[await loadWalker(renderer,'male'),await loadWalker(renderer,'female')]

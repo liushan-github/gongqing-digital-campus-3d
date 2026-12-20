@@ -1,0 +1,105 @@
+{
+  "status": "通过",
+  "browser": "149.0.7827.55",
+  "timeZone": "Asia/Shanghai",
+  "testedAt": "2026-12-20 09:09:04",
+  "sha256": "b9033f58919984389483aaa9236aa509867d777a55ba3abfaa326cdcf982b27f",
+  "errors": [],
+  "samples": {
+    "campus": {
+      "clip": {
+        "x": 520,
+        "y": 292,
+        "width": 872,
+        "height": 530
+      },
+      "samples": 8,
+      "dx": 0.015625,
+      "scales": [
+        "1"
+      ],
+      "luma": [
+        86.84,
+        86.85,
+        86.61,
+        86.63,
+        86.66,
+        86.56,
+        86.62,
+        87.58
+      ],
+      "meanDelta": 1.1149,
+      "changedPixels": 4631.2857,
+      "reversals": 994.1667
+    },
+    "courts": {
+      "clip": {
+        "x": 520,
+        "y": 292,
+        "width": 872,
+        "height": 530
+      },
+      "samples": 8,
+      "dx": 0.015625,
+      "scales": [
+        "1"
+      ],
+      "luma": [
+        86.04,
+        84.85,
+        84.83,
+        84.9,
+        84.55,
+        85.06,
+        85.38,
+        84.75
+      ],
+      "meanDelta": 1.4543,
+      "changedPixels": 8780.2857,
+      "reversals": 2922.8333
+    },
+    "avenue": {
+      "clip": {
+        "x": 370,
+        "y": 219,
+        "width": 1120,
+        "height": 717
+      },
+      "samples": 8,
+      "dx": 0.015625,
+      "scales": [
+        "1"
+      ],
+      "luma": [
+        72.65,
+        72.65,
+        72.66,
+        72.66,
+        72.66,
+        72.66,
+        72.66,
+        72.67
+      ],
+      "meanDelta": 0.4979,
+      "changedPixels": 1940.2857,
+      "reversals": 79.1667
+    }
+  },
+  "sizes": {
+    ".layers": {
+      "width": 512.984375,
+      "height": 63.546875,
+      "area": 32599
+    },
+    ".atmosphere": {
+      "width": 770.28125,
+      "height": 59,
+      "area": 45447
+    },
+    ".tourbar": {
+      "width": 1423,
+      "height": 58,
+      "area": 82534
+    }
+  }
+}

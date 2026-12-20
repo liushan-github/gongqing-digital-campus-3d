@@ -1,10 +1,11 @@
+import {visiblePaving,type Pavement} from './groundLayers'
 import {campusCollision} from './collision'
 import * as T from 'three'
 import {buildStreet} from './street'
 import {buildGarden} from './garden'
 import {type Effects} from './materials'
 import {vegetation} from './nature'
-import {distantCanopy} from './botany'
+import {distantCanopy,trimmedHedge} from './botany'
 import {glow,random,sportCourt,surfaceMaps,textMap} from './surfaces'
 import {sites,type Site} from './data'
 
@@ -15,11 +16,12 @@ export function buildCampus(world:T.Scene,fx:Effects) {
   const r=random(1985)
   const boxGeo=new T.BoxGeometry()
   const plane=new T.PlaneGeometry()
-  const geom={box:boxGeo,cylinder:new T.CylinderGeometry(.46,.50,1,8),bush:new T.IcosahedronGeometry(.5,1),panel:plane,floor:plane,lamp:plane}
+  const geom={box:boxGeo,cylinder:new T.CylinderGeometry(.46,.50,1,8),bush:trimmedHedge(),panel:plane,floor:plane,lamp:plane}
   const solids:Solid[]=[], zones:Solid[]=[],batch=new Map<string,{geo:T.BufferGeometry,material:T.MeshLambertMaterial|T.MeshStandardMaterial,tx:T.Matrix4[],colors:T.Color[],cast:boolean}>()
   const temps=new T.Object3D()
   const avenueTrees:number[][]=[]
   const plants=vegetation(),surfaces=surfaceMaps()
+  if(fx.u)fx.u.reflectedTrees.value=plants.oak
   const lamps:number[][]=[]
   const maps:Record<string,T.Texture>={
     road:surfaces.road.map,lawn:surfaces.lawn.map,paving:surfaces.paving.map,
@@ -34,10 +36,19 @@ export function buildCampus(world:T.Scene,fx:Effects) {
         ...surfaces[map],normalScale:new T.Vector2().setScalar(map==='road'?1.1:map==='lawn'?.48:1.45),
         roughness:map==='road'?.92:.89,metalness:0
       }),0,map):fx.prepare(new T.MeshLambertMaterial({map:maps[map]??null,
-        side:kind==='panel'||light?T.DoubleSide:T.FrontSide,
+        vertexColors:kind==='bush',side:kind==='panel'||kind==='bush'||light?T.DoubleSide:T.FrontSide,
         alphaTest:cut?.44:0,transparent:light,depthWrite:!light,blending:light?T.AdditiveBlending:T.NormalBlending,
         emissive:light?0xffb34b:map==='lampcore'?0xffdf9f:map.startsWith('sign')?0x351010:0x000000
-      }),map==='water'?1:kind==='box'?2:light?4:map==='basket'||map==='pitch'?3:0,cut&&!map.startsWith('sign')?'canopy':map)
+      }),map==='water'?1:kind==='box'?2:light?4:map==='basket'||map==='pitch'?3:0,kind==='floor'&&!map?'marking':kind==='bush'?'hedge':cut&&!map.startsWith('sign')?'canopy':map)
+      if(kind==='floor'&&!map){
+        // White lines sit on top of asphalt. Use a constant depth offset,
+        // avoiding slope bias that would pull paint through a kerb.
+        mat.polygonOffset=true;mat.polygonOffsetUnits=-1
+      }
+      if(kind==='floor'&&map==='lawn'){
+        mat.polygonOffset=true;mat.polygonOffsetUnits=2
+      }
+      if(map.startsWith('sign'))mat.alphaToCoverage=true
       const geo=map in plants?new T.PlaneGeometry(1,1,4,4):geom[kind]
       if(map in plants)distantCanopy(mat)
       batch.set(key,{geo,material:mat,tx:[],colors:[],cast:!light&&kind!=='floor'&&!map.startsWith('sign')})
@@ -50,8 +61,10 @@ export function buildCampus(world:T.Scene,fx:Effects) {
   }
   const box=(c:string,x:number,y:number,z:number,w:number,h:number,d:number,rot=0,map='')=>add('box',c,x,y,z,w,h,d,rot,map)
   const floors:(Solid&{map?:string})[]=[]
+  const slabs:Pavement[]=[]
   const slab=(c:string,x:number,z:number,w:number,d:number,y=.02,map='',a=0)=>{
-    add('floor',c,x,y,z,w,d,1,a,map)
+    if(a===0&&(map==='paving'||map==='road'))slabs.push({color:c,x,z,w,d,h:y,map})
+    else add('floor',c,x,y,z,w,d,1,a,map)
     if(map&&w*d>=6)floors.push({x,z,w,d,h:y,map})
   }
   function terrain(x:number,z:number){
@@ -76,7 +89,7 @@ export function buildCampus(world:T.Scene,fx:Effects) {
   }
   // Editable signs sit above the parapet in world space.
   function lettering(name:string,w:number,h:number,x:number,y:number,z:number,color:string){
-    const m=new T.MeshBasicMaterial({map:textMap(name,color),alphaTest:.34,side:T.DoubleSide})
+    const m=new T.MeshBasicMaterial({map:textMap(name,color),alphaTest:.34,alphaToCoverage:true,side:T.DoubleSide})
     m.fog=false
     const board=new T.Mesh(new T.PlaneGeometry(w,h),m)
     board.name=name;board.position.set(x,y,z);world.add(board)
@@ -221,15 +234,37 @@ export function buildCampus(world:T.Scene,fx:Effects) {
     }
   }
   post('#a4abae',-7.6,6.5,29,13,.16)
-  const cloth=new T.PlaneGeometry(3,1.95,22,6)
+  const cloth=new T.PlaneGeometry(3,1.95,36,14)
   const coords=cloth.attributes.position
   for(let i=0;i<coords.count;i++){
     const x=coords.getX(i)+1.5
-    coords.setZ(i,Math.sin(x*3.1+coords.getY(i)*.32)*x*.12)
+    coords.setZ(i,0)
     coords.setY(i,coords.getY(i)-x*.17)
   }
   cloth.computeVertexNormals()
-  const flag=new T.Mesh(cloth,fx.prepare(new T.MeshLambertMaterial({color:'#cf3226',side:T.DoubleSide})))
+  const banner=fx.prepare(new T.MeshStandardMaterial({color:'#cb291b',roughness:.83,side:T.DoubleSide}))
+  const prepare=banner.onBeforeCompile.bind(banner)
+  banner.onBeforeCompile=(shader,r)=>{
+    prepare(shader,r)
+    shader.vertexShader='uniform float clockSec,wind;\n'+shader.vertexShader
+      .replace('#include <beginnormal_vertex>',`
+        #include <beginnormal_vertex>
+        float run=position.x+1.5;
+        float phase=3.55*run-clockSec*4.74-.68*position.y+sin(clockSec*1.65);
+        float ripple=phase*1.78-.78*position.y+sin(clockSec*1.7);
+        float amp=.082+.036*sin(1.38*clockSec)+.037*wind;
+        float wave=sin(phase)+.235*sin(ripple);
+        objectNormal=normalize(vec3(-amp*(wave+run*(3.55*cos(phase)+1.485*cos(ripple))),
+           amp*run*(.68*cos(phase)+.467*cos(ripple)),1.));
+      `).replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        transformed.z+=amp*run*wave;
+        transformed.y+=.067*run*cos(phase*.53);
+        transformed.x-=.023*run*(1.+sin(phase));
+      `)
+  }
+  banner.customProgramCacheKey=()=>'campus-ripstop'
+  const flag=new T.Mesh(cloth,banner)
   flag.position.set(-6.1,12,29)
   world.add(flag)
   for(const s of [-1,1])for(let i=0;i<8;i++)hedge(s*(16+i*4.5),12+Math.sin(i)*3,5,1.3,3)
@@ -277,6 +312,8 @@ export function buildCampus(world:T.Scene,fx:Effects) {
   sign('立德善事思源奋进',0,1.82,208.87,8.5,1.28)
   solid(0,207,12,4,4,'gate')
   const street=buildStreet(world,fx,solid)
+  const covers=[...street.floors,...floors.filter(t=>t.map==='pitch'||t.map==='basket')]
+  for(const {color,x,z,w,d,h,map} of visiblePaving(slabs,covers))add('floor',color,x,h,z,w,d,1,0,map)
   floors.push(...street.floors)
   const targets:T.InstancedMesh[]=[]
   for(const [key,b] of batch){

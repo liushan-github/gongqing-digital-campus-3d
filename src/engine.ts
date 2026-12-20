@@ -1,3 +1,7 @@
+import {film} from './film'
+import maleShadow from '../model/tripo/male/reflection.bin?url&inline'
+import femaleShadow from '../model/tripo/female/reflection.bin?url&inline'
+import {roomReflection} from './windowReflection'
 import {studySpaces} from './indoors'
 import type {Study,Room} from './lessons'
 import {fractureMap} from './tracks'
@@ -16,7 +20,7 @@ import {irradiance,reservoir,walkerShadow} from './lighting'
 import {createPrecipitationState} from './precipitationState'
 import {loadWalker,speeds,type Student,type StudentAction} from './walker'
 
-export type View={study:Study,onNear:(zone:string)=>void,onInteract:(zone:string)=>void,onActor:()=>void,climate:Climate,student:Student,onShown:(id:Student)=>void,layer:Layer,active?:Site,focus:(site?:Site)=>void,mode:Mode,holo:boolean,paused:boolean,labels:boolean}
+export type View={context:string,study:Study,onNear:(zone:string)=>void,onInteract:(zone:string)=>void,onActor:()=>void,climate:Climate,student:Student,onShown:(id:Student)=>void,layer:Layer,active?:Site,focus:(site?:Site)=>void,mode:Mode,holo:boolean,paused:boolean,labels:boolean}
 const {sin,cos,atan2,PI}=Math
 const clamp=T.MathUtils.clamp
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -45,11 +49,36 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   sun.castShadow=true;sun.shadow.mapSize.set(4096,4096)
   Object.assign(sun.shadow.camera,{left:-252,right:252,bottom:-205,top:205,near:1,far:682})
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.bias=-.00010;sun.shadow.normalBias=.046
+  sun.shadow.bias=-.000044;sun.shadow.normalBias=.022
   const skyLight=new T.HemisphereLight(0xbdd8ff,0xb6aea3,1.54)
   world.add(sun,skyLight)
   const shadow=new T.Mesh(new T.PlaneGeometry(1.8,1.1),new T.MeshBasicMaterial({color:0x010907,map:glow(),transparent:true,opacity:.88,depthWrite:false}))
   shadow.rotation.x=-PI/2;shadow.visible=false;world.add(shadow)
+  // Keep separate near-field occlusion for the two shoes. The shared plane
+  // follows the actor between scenes and its local +Y axis points to -Z.
+  const footShade=[0,1].map(()=>{
+    const ink=new T.MeshBasicMaterial({color:0x080908,map:shadow.material.map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetUnits:-1})
+    const stamp=new T.Mesh(new T.PlaneGeometry(.335,.608),ink)
+    shadow.add(stamp)
+    return stamp
+  })
+  function groundContact(){
+    if(!shadow.visible||!walker)return
+    walker.body.updateMatrixWorld(true)
+    const {left,right}=walker.soles()
+    const angle=sitting>=0?walker.body.rotation.y:heading
+    for(const [i,p] of [left,right].entries()){
+      const stamp=footShade[i],rise=Math.max(0,p.y-player.y)
+      const opacity=1-T.MathUtils.smoothstep(rise,.008,.182)
+      stamp.visible=opacity>0
+      if(!stamp.visible)continue
+      // At toe-off the contact patch travels forwards and narrows.
+      stamp.position.set(p.x-shadow.position.x,shadow.position.z-p.z,.0015)
+      stamp.rotation.z=angle
+      stamp.material.opacity=opacity*(room?.72:.59)
+      stamp.scale.set(1+rise*2.8,.84+.16*opacity,1)
+    }
+  }
   const fill=new T.DirectionalLight(0xffead6,.95)
   fill.position.set(0,3,6)
   world.add(fill,fill.target)
@@ -73,6 +102,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   u.lightAtlas.value=irradiance(campus)
   const water=reservoir(renderer,world,sky,fx)
   const actorShadow=walkerShadow(renderer,world,sun,fx)
+  const optics=film(renderer,el),windows=roomReflection(renderer)
   // One live perspective for every camera. The poster is used only if WebGL fails.
   Promise.all([
     architecture(fx,campus.wall,campus.brick).then(({scene,environment,targets})=>{
@@ -95,6 +125,12 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   const bindings=new AbortController()
   const keys=new Set<string>(),motion=new T.Vector3(),player=new T.Vector3(-2.4,.09,95)
   let mode:Mode='orbit',prev:Site|undefined,prevLayer:Layer='overview'
+  const lookDelta=new T.Vector2()
+  let stride=0,bob=0,boom=0
+  // The operator follows foot travel, while the optical axis leads a turn.
+  // Always add the lag before testing the whole path to the near plane.
+  let dollyAngle=0,pace=0,travel=0
+  const trail=new T.Vector3()
   let facing=0,pitch=0,follow=4.6,heading=PI,portrait=false
   const at=aim.clone(),target=aim.clone(),goal=homeDelta.length()
   let yaw=azimuth,angle=yaw,tilt=elevation,elv=tilt,distance=goal,desired=goal
@@ -115,10 +151,27 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     if(zone!==nearby){nearby=zone;state().onNear(zone);el.dataset.nearby=zone}
   }
   let current:Student|undefined,published:Student|undefined
+  let shadowOwner:Walker|undefined,lastCast=-1,previousCast=''
+  function indoorSun(scene:T.Scene|null,clock:number){
+    const caster=scene&&mode==='third'?walker:undefined
+    if(caster!==shadowOwner){
+      shadowOwner?.body.traverse(o=>{if(o instanceof T.SkinnedMesh)o.castShadow=false})
+      caster?.body.traverse(o=>{if(o instanceof T.SkinnedMesh)o.castShadow=true})
+      shadowOwner=caster
+    }
+    if(!scene){lastCast=-1;previousCast='';return}
+    // Reuse the room's sun, so a person and a desk in the same shaft of
+    // light occlude one another. A stationary reader only needs pose updates.
+    const id=[room,mode,current,sitting,el.dataset.motion].join('/')
+    if(id===previousCast&&!moving&&clock-lastCast<(id.endsWith('/clap')?.067:.18))return
+    scene.traverse(o=>{if(o instanceof T.DirectionalLight&&o.castShadow)o.shadow.needsUpdate=true})
+    renderer.shadowMap.needsUpdate=true
+    previousCast=id;lastCast=clock
+  }
   function decode(id:Student){
     if(closed||visitors.has(id)||loading.has(id)||failed.has(id))return
     loading.add(id)
-    loadWalker(renderer,id).then(w=>{
+    loadWalker(renderer,id,id==='male'?maleShadow:femaleShadow).then(w=>{
       if(closed){w.dispose();release(w.body);return}
       w.body.traverse(part=>part.layers.enable(6))
       if(id==='male')interior.teacher(w.body)
@@ -178,15 +231,17 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     dirty=true
   }
   function reset(){
+    boom=0
     state().focus(undefined);prev=undefined;home()
     slide.reset();contact.reset()
     if(sitting>=0)return
-    if(room){player.set(0,0,6.4);heading=PI;facing=0;pitch=.023;portrait=false;return}
+    if(room){player.set(0,0,room==='library'?5.53:6.4);heading=PI;facing=0;pitch=.023;portrait=false;return}
     player.set(-2.4,.09,95);heading=PI;pitch=.105;facing=.025;follow=4.6;portrait=false
     if(mode==='fly'){player.set(28,80,193);pitch=-.43;facing=-.13}
   }
   let destination=''
   function teleport(id:string){
+    lookDelta.set(0,0);boom=0;bob=0
     // A tour mode change can be waiting for the next animation frame.
     if(state().mode!==mode){destination=id;return}
     slide.reset();contact.reset()
@@ -205,6 +260,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     heading=PI;pitch=mode==='fly'?-.55:({admin:.197,hall:.21,library:.208,dorm:.19,lab:.17}[id]??.044);facing=0;dirty=true;portrait=false
   }
   function shore(){
+    boom=0
     player.set(-58,.04,66);heading=-PI/2;facing=-PI/2;pitch=.105;portrait=false
     slide.reset();contact.reset()
   }
@@ -239,7 +295,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       if(downButton!==0||e.shiftKey)pan(dx,dy)
       else {yaw-=dx*.005;tilt=clamp(tilt+dy*.004,.14,1.46)}
     }else{
-      facing+=dx*.0046;pitch=clamp(pitch-dy*.0038,-1.17,1.17)
+      lookDelta.x+=dx*.0046;lookDelta.y-=dy*.0038
     }
   }
   function end(e:PointerEvent){
@@ -279,7 +335,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     if(e.type==='keydown')keys.add(e.code);else keys.delete(e.code)
     dirty=true
   }
-  function blur(){keys.clear();drag.clear();slide.reset();dirty=true}
+  function blur(){keys.clear();drag.clear();lookDelta.set(0,0);boom=bob=0;slide.reset();dirty=true}
   function walk(dt:number){
     const held=(...codes:string[])=>Number(codes.some(c=>keys.has(c)))
     const forward=held('KeyW','ArrowUp')-held('KeyS','ArrowDown'),right=held('KeyD')-held('KeyA')
@@ -308,7 +364,9 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       }
     }
     const ground=room?{h:0,map:room}:campus.terrain(player.x,player.z)
-    proximity(flying?'':interior.near(player))
+    const atEntrance=room==='library'&&player.z>=5.5&&Math.abs(player.x)<1.9
+    const near=interior.near(player)
+    proximity(flying?'':atEntrance&&state().study.book>=0?'seat0':near||(atEntrance?'shelf0':''))
     if(!flying)player.y=ground.h+.005
     el.dataset.surface=flying?'air':ground.map
     el.dataset.skate=String(frozen&&!flying)
@@ -338,16 +396,47 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     const targetDir=new T.Vector3(sin(facing)*cos(pitch),sin(pitch),-cos(facing)*cos(pitch))
     camera.position.copy(player)
     if(!flying)camera.position.y+=mode==='third'?1.42:(state().student==='male'?1.64:1.54)+(walker?.lift()??0)
+    if(mode==='first'&&!reduced){
+      const metres=Math.hypot(player.x-old.x,player.z-old.z)
+      stride+=metres*(sprint?3.03:4.24)
+      const walking=metres>0&&(forward||right)&&!walker?.lift()&&gripLoss<.25
+      bob+=((walking?sprint?.024:.014:0)-bob)*(1-Math.exp(-dt*10))
+      camera.position.y+=bob*sin(2*stride)
+      camera.position.x+=cos(facing)*bob*sin(stride)
+      camera.position.z+=sin(facing)*bob*sin(stride)
+    }
     if(mode==='third'){
       const gesture=walker?.phase().action
       const close=portrait&&!gesture
-      camera.fov=close?37:portrait?54:64
+      camera.fov=close?37:portrait?54:room?64:53
       if(portrait){
         camera.position.y=player.y+(close?(current==='male'?1.62:1.52):1.41)
         targetDir.set(sin(facing),-.045,-cos(facing))
       }
       const back=targetDir.clone().multiplyScalar(close?-1.18:portrait?-3.52:room?-2.26:-follow)
       back.y=portrait?.025:Math.max(-.92,back.y+1.15)
+      const smooth=!reduced&&!portrait&&boom>0
+      if(!smooth){
+        dollyAngle=facing;pace=0;travel=0;trail.setScalar(0)
+      }else{
+        // Bound yaw lag to 8 degrees so a sudden reversal remains controllable.
+        const delta=facing-dollyAngle
+        const lag=clamp(atan2(sin(delta),cos(delta))*Math.exp(-dt*5.7),-.14,.14)
+        dollyAngle=facing-lag
+        const arcX=back.x*cos(lag)+back.z*sin(lag)
+        back.z=back.z*cos(lag)-back.x*sin(lag)
+        back.x=arcX
+        const displacement=old.sub(player)
+        trail.add(displacement).multiplyScalar(Math.exp(-dt*(room?5.8:4.9))).clampLength(0,room?.29:.62)
+        const distanceMoved=Math.hypot(displacement.x,displacement.z)
+        const grounded=gripLoss<.25&&!(walker?.lift())
+        travel+=distanceMoved*(sprint?2.89:4.01)
+        pace+=((grounded?Math.min(distanceMoved/Math.max(.001,dt),3):0)-pace)*(1-Math.exp(-dt*6.8))
+        const sway=(.017*sin(travel)+.011*sin(travel*.48))*pace
+        back.x+=trail.x+sway*cos(facing)
+        back.z+=trail.z+sway*sin(facing)
+        back.y+=.012*pace*sin(2*travel-.38)+.009*pace*sin(travel*.57)
+      }
       // Probe a buffered line, including the near plane. Prefer the main
       // angle. In tight corners try either shoulder before clipping the model.
       const anchor=camera.position.clone(),candidate=new T.Vector3(),step=new T.Vector3()
@@ -361,11 +450,27 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
           if(!(room?interior.clear(candidate.x,candidate.z,candidate.y):campus.cameraClear(candidate.x,candidate.z,candidate.y)))break
           if(i>reach){camera.position.copy(candidate);reach=i}
         }
-        if(reach*step.length()>=(close?.89:1.62))break
+        // At the entrance the rear wall limits the boom to 1.4 m.
+        // Stay on-axis there instead of snapping between shoulders.
+        if(reach*step.length()>=(close?.89:room?1.04:1.62))break
       }
-      el.dataset.followClearance=camera.position.distanceTo(anchor).toFixed(3)
+      const limit=camera.position.distanceTo(anchor)
+      // Retract immediately on contact. The spring only lengthens inside a
+      // collision-tested segment, never across a wall or the corner of a seat.
+      boom=(reduced||portrait||!boom||limit<boom)?limit:boom+(limit-boom)*(1-Math.exp(-dt*9))
+      if(limit>0)camera.position.lerp(anchor,1-boom/limit)
+      el.dataset.followClearance=boom.toFixed(3)
       const y=close?(current==='male'?1.573:1.46):portrait?1.13:1.25
-      camera.lookAt(player.clone().add(new T.Vector3(0,y,0)).addScaledVector(targetDir,portrait?0:1.24))
+      const look=player.clone().add(new T.Vector3(0,y,0)).addScaledVector(targetDir,portrait?0:1.24)
+      if(!portrait){
+        // Smaller reframing on the inside of a bend. The same projected
+        // actor coordinates are used for hit testing and the action menu.
+        const lead=clamp(facing-dollyAngle,-.14,.14)*Math.min(1.82,boom*.53)
+        const offset=room?0:Math.min(1.34,boom*.32)
+        look.addScaledVector(new T.Vector3(cos(facing),0,sin(facing)),offset+lead)
+        look.y+=.014*pace*sin(travel*.42)+.19*(walker?.lift()??0)
+      }
+      camera.lookAt(look)
     }else {camera.fov=flying?57:room?58:64;camera.lookAt(camera.position.clone().add(targetDir))}
     dot.style.transform='translate('+(270+player.x)+'px,'+(290+player.z)+'px) rotate('+facing+'rad)'
     el.dataset.player=player.toArray().map(n=>n.toFixed(3)).join(',')
@@ -426,6 +531,49 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     el.dataset.player=player.toArray().map(n=>n.toFixed(3)).join(',')
   }
   const point=new T.Vector3()
+  function positionInteraction(s:View){
+    if(mode!=='third'&&mode!=='first')return
+    if(!room&&u.ice.value>=.9){
+      const ice=el.parentElement!.querySelector<HTMLElement>('.ice-tour')
+      const onLake=el.dataset.surface==='water'
+      const bank=Math.abs(player.x+61)<6&&player.z>-18&&player.z<150
+      if(ice){
+        if(onLake)point.copy(player).add(new T.Vector3(0,.63,0))
+        else point.set(-61.5,.17,player.z)
+        point.project(camera)
+        const attached=(onLake||bank)&&point.z>0&&point.z<1&&Math.abs(point.x)<1&&Math.abs(point.y)<1
+        ice.dataset.attached=String(attached)
+        ice.setAttribute('aria-label',onLake?'返回岸边':'冰面滑行')
+        ice.title=onLake?'返回岸边':'冰面滑行'
+        ice.style.left=attached?clamp((1+point.x)*960+(onLake?154:0),300,1800)+'px':''
+        ice.style.top=attached?clamp((1-point.y)*540-30,204,987)+'px':''
+      }
+    }
+    const target=el.parentElement!.querySelector<HTMLElement>('[data-anchor]')
+    if(!target)return
+    const zone=s.context
+    let x=960,y=870,visible=false
+    if(zone==='stand'){
+      if(mode==='third'){
+        point.copy(player);point.y+=1.07;point.project(camera)
+        // A book is held toward the desk, so keep the controls on the
+        // outer shoulder and away from the printed page.
+        const side=room==='library'?Math.sign(player.x):point.x>.1?-1:1
+        x=(1+point.x)*960+side*(room==='library'?224:208);y=(1-point.y)*540-54
+      }else{x=readingBefore?484:1110;y=895}
+      visible=true
+    }else if(zone&&interior.anchor(zone,point)){
+      point.project(camera)
+      x=(1+point.x)*960;y=(1-point.y)*540-28
+      visible=Math.abs(point.x)<1.02&&point.z<1&&point.z>0&&point.y<.8&&point.y> -1.18
+    }
+    target.style.visibility=visible?'visible':'hidden'
+    if(visible){
+      if(x<310&&y>685&&!room)x=314
+      target.style.left=Math.round(clamp(x,96,1800))+'px'
+      target.style.top=Math.round(clamp(y,190,994))+'px'
+    }
+  }
   function positionLabels(s:View){
     const rects:number[][]=[]
     const order=sites.map((_,i)=>i).sort((a,b)=>Number(s.active===sites[b])-Number(s.active===sites[a]))
@@ -456,7 +604,10 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   // Scale only the moving WebGL view. UI and stationary views stay native.
   let renderScale=1,frameMean=.022,stillTime=0,travelTime=0
   function budget(dt:number){
-    const travelling=mode!=='orbit'&&(moving||drag.size>0||keys.has('ArrowLeft')||keys.has('ArrowRight'))
+    // Keep the drawing buffer fixed while rotating. Reallocating it in the
+    // middle of a drag caused a conspicuous edge/texture jump.
+    if(drag.size&&mode!=='orbit')return
+    const travelling=mode!=='orbit'&&!room&&moving
     stillTime=travelling?0:stillTime+dt
     travelTime=travelling?travelTime+dt:0
     if(travelling&&dt<.13)frameMean+=.075*(dt-frameMean)
@@ -487,10 +638,17 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     const visit=s.study
     camera.near=.14
     if(interior.change(visit.room)){
+      windows.clear()
       const previous=room
       room=visit.room;blur();contact.reset();sitting=-1;portrait=false
       if(room)reset()
-      else if(previous&&mode!=='orbit')teleport(previous)
+      else if(previous&&mode!=='orbit'){
+        teleport(previous)
+        // Step out onto the forecourt, within reach of the same door.
+        if(previous==='hall')player.set(101,.12,134.8)
+        else player.set(13,.12,-88.7)
+        pitch=.075
+      }
       lightingKey='';renderer.shadowMap.needsUpdate=true
       canvas.focus({preventScroll:true})
     }
@@ -563,30 +721,60 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       const offset=camera.position.distanceTo(eye)/70+at.distanceTo(aim)/60
       u.home.value=1-T.MathUtils.smoothstep(offset,.001,.65)
     }else{
+      const step=reduced?1:1-Math.exp(-dt*23)
+      facing+=lookDelta.x*step
+      pitch=clamp(pitch+lookDelta.y*step,-1.17,1.17)
+      lookDelta.multiplyScalar(1-step)
       if(sitting>=0)seated(dt,visit)
       else walk(dt)
       u.home.value=0
     }
     budget(wallTime)
+    // The previous 14 cm orbit near plane quantised two adjacent paving
+    // levels to the same depth hundreds of metres away. Stay below the eye
+    // clearance above the tallest structure, also during low-altitude pans.
+    const clearance=camera.position.y-33
+    if(room){
+      camera.far=180
+      camera.near=mode==='first'&&socket.visible?.225:.11
+    }else{
+      camera.far=1450
+      if(mode==='orbit'||mode==='fly')camera.near=clamp(clearance*.72,.17,mode==='orbit'?32:14)
+      else if(!socket.visible||mode==='third')camera.near=portrait?.115:.21
+    }
+    el.dataset.nearClip=camera.near.toFixed(3)
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
+    positionInteraction(s)
+    groundContact()
     // Concentrate shadow texels around the walking path at eye level.
     if(!room){
+    indoorSun(null,u.clockSec.value)
     interior.update(u.clockSec.value,visit,player)
     const near=mode==='first'||mode==='third'
     const cx=near?Math.round(player.x/25)*25:0,cz=near?Math.round(player.z/25)*25:0
     const nextLight=[minutes,weather,s.holo,s.layer,near,cx,cz].join('.')
+    relight(s.climate,camera.position.y)
     if(lightingKey!==nextLight){
-      const span=near?83:269
+      const span=near?68:269
       sun.shadow.camera.left=sun.shadow.camera.bottom=-span
       sun.shadow.camera.right=sun.shadow.camera.top=span
       sun.shadow.camera.updateProjectionMatrix()
-      sun.target.position.set(cx,0,cz)
+      // Align the light's projection in *light space*. Crossing a 25 m
+      // lighting cell must not move every shadow edge by a fractional texel.
+      const unit=2*span/sun.shadow.mapSize.x
+      const normal=u.sunDir.value
+      const right=new T.Vector3(normal.z,0,-normal.x).normalize()
+      const up=new T.Vector3().crossVectors(normal,right)
+      const centre=sun.target.position.set(cx,0,cz)
+      for(const axis of [right,up]){
+        const d=centre.dot(axis)
+        centre.addScaledVector(axis,Math.round(d/unit)*unit-d)
+      }
       sun.target.updateMatrixWorld()
       renderer.shadowMap.needsUpdate=true
       water.invalidate()
       lightingKey=nextLight
     }
-    relight(s.climate,camera.position.y)
     if(s.layer!=='overview'&&mode==='orbit'){
       const density=world.fog as T.FogExp2
       density.density*=Math.min(1,255/camera.position.y)
@@ -620,16 +808,31 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     // The layered avatar depth pass must never consume the sun update.
     const refreshSun=renderer.shadowMap.needsUpdate
     renderer.shadowMap.needsUpdate=false
-    actorShadow.update(shadow.visible,player)
-    renderer.shadowMap.needsUpdate=refreshSun
-    water.refresh(camera)
-    renderer.render(world,camera)
+    const projection=mode==='third'?walker:undefined
+    projection?.project(true)
+    try{
+      actorShadow.update(shadow.visible,player,!moving&&el.dataset.motion==='idle'&&current===published)
+      // A mirror render must not consume a pending full-resolution sun pass.
+      water.refresh(camera)
+    }finally{
+      projection?.project(false)
+      renderer.shadowMap.needsUpdate=refreshSun
+    }
+    el.dataset.projectionTris=String(projection?.projectionTris??0)
+    const metres=mode==='third'?Math.max(.55,Math.hypot(camera.position.x-player.x,camera.position.z-player.z)):
+        mode==='orbit'?distance:readingBefore&&sitting>=0?.52:18
+      optics.render(world,camera,metres,mode==='third'?(portrait?7.8:4.5):mode==='first'?2.4:0,
+        !s.holo&&u.hologram.value<.002&&s.layer==='overview')
     }else{
       el.dataset.skate='false'
       renderer.toneMappingExposure=1
-      shadow.material.opacity=.38
+      shadow.material.opacity=.52
       const roomScene=interior.update(u.clockSec.value,visit,player)!
-      renderer.render(roomScene,camera)
+      indoorSun(roomScene,u.clockSec.value)
+      windows.update(roomScene,camera,room==='library',u.clockSec.value)
+      const reading=sitting>=0&&readingBefore
+      const subject=mode==='third'?Math.max(.52,Math.hypot(camera.position.x-player.x,camera.position.z-player.z)):reading?.52:6
+      optics.render(roomScene,camera,room==='hall'&&sitting>=0?8:subject,reading?2.75:5.1)
     }
     if(mode==='third'&&walker){
       point.copy(player);point.y+=sitting>=0?.97:1.04+walker.lift();point.project(camera)
@@ -659,7 +862,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   return {zoom,reset,select,teleport,perform,retry(id:Student){failed.delete(id);decode(id)},portrait(){
       if(mode!=='third'||sitting>=0)return
       slide.reset()
-      portrait=!portrait;facing=portrait?heading:heading-PI;pitch=portrait?0:.105;dirty=true
+      boom=0;lookDelta.set(0,0);portrait=!portrait;facing=portrait?heading:heading-PI;pitch=portrait?0:.105;dirty=true
     },turn(){yaw+=PI/6;dirty=true},stop(){blur()},
     press(key:string,held:boolean){if(held)keys.add(key);else keys.delete(key);dirty=true},
     destroy(){
@@ -668,7 +871,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       socket.clear()
       for(const v of visitors.values()){v.dispose();release(v.body)}
       visitors.clear()
-      contact.dispose();fractures.dispose();dataLayers.dispose();release(world);water.dispose();actorShadow.dispose();u.lightAtlas.value?.dispose();world.environment?.dispose();sun.shadow.dispose();renderer.dispose();canvas.remove()
+      contact.dispose();fractures.dispose();dataLayers.dispose();release(world);water.dispose();windows.dispose();optics.dispose();actorShadow.dispose();u.lightAtlas.value?.dispose();world.environment?.dispose();sun.shadow.dispose();renderer.dispose();canvas.remove()
     }}
 }
 

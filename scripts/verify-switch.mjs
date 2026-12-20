@@ -20,11 +20,25 @@ try{
  page.setDefaultTimeout(60000)
  page.on('pageerror',e=>report.errors.push(e.message.slice(0,300)))
  page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text().slice(0,600))})
- // Observe the actual GLB draw on the screen, excluding shadows and offscreen passes.
+ // Distinguish the beauty pass (direct or HDR) from the sun, reflection
+ // and shadow passes. Only publish a sample after the screen draw.
  await page.addInitScript(roles=>{
    const proto=WebGL2RenderingContext.prototype,draw=proto.drawElements,clear=proto.clear
-   let draws=[]
-   const main=gl=>gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)===null
+   let draws=[],visible=[]
+   const screen=gl=>gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)===null
+   const main=gl=>{
+     const hdr=gl.canvas.parentElement?.dataset.pipeline==='hdr'
+     if(!hdr)return screen(gl)
+     if(screen(gl))return false
+     const v=gl.getParameter(gl.VIEWPORT)
+     return v[2]===gl.drawingBufferWidth&&v[3]===gl.drawingBufferHeight
+   }
+   const drawArrays=proto.drawArrays
+   proto.drawArrays=function(...args){
+     const result=drawArrays.apply(this,args)
+     if(args[2]===3&&screen(this)&&this.canvas.parentElement?.dataset.pipeline==='hdr')visible=draws
+     return result
+   }
    proto.clear=function(...args){if(args[0]&this.COLOR_BUFFER_BIT&&main(this))draws=[];return clear.apply(this,args)}
    proto.drawElements=function(...args){
      if(roles[args[1]]&&main(this))draws.push(roles[args[1]])
@@ -36,7 +50,7 @@ try{
      const world=document.querySelector('.world')?.dataset
      if(world?.metrics&&world.metrics!==last){
         last=world.metrics
-        frames.push({mode:world.mode,draws,student:world.student,state:world.walker,active:document.querySelector('button[data-student][aria-pressed=true]')?.dataset.student,portrait:world.portrait,motion:world.motion})
+        frames.push({mode:world.mode,proxy:Number(world.projectionTris),draws:world.pipeline==='hdr'?visible:draws,student:world.student,state:world.walker,active:document.querySelector('button[data-student][aria-pressed=true]')?.dataset.student,portrait:world.portrait,motion:world.motion})
      }
    }
    const native=window.requestAnimationFrame.bind(window)
@@ -75,6 +89,8 @@ try{
  const mismatch=third.filter(f=>f.state==='ready'&&(f.draws.join()!==f.student||f.student!==f.active))
  const leaks=list.filter(f=>f.mode!=='third'&&f.draws.length)
  Object.assign(report,{frames:list.length,third:third.length,missing:missing.length,duplicates:duplicates.length,mismatch:mismatch.length,leaks:leaks.length,swaps:third.filter((f,i)=>i&&f.draws.join()!==third[i-1].draws.join()).length,examples:[...missing,...duplicates,...mismatch,...leaks].slice(0,3)})
+ report.projectionTriangles=[...new Set(third.filter(f=>f.state==='ready').map(f=>f.proxy))]
+ assert.ok(report.projectionTriangles.length&&report.projectionTriangles.every(n=>n>0&&n<50000),'Missing reduced projection mesh')
  assert.ok(report.swaps>=8)
  assert.equal(missing.length+duplicates.length+mismatch.length+leaks.length+report.errors.length,0)
  report.status='通过'

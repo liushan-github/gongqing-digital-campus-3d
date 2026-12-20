@@ -29,8 +29,8 @@ export function irradiance(site:Site){
       }
     }
     for(const [x,z,h] of site.avenueTrees){
-      pool(x,z,h*.62,h*.57,.40)
-      pool(x,z,1.4,1.4,.48)
+      pool(x,z,h*.59,h*.54,.53)
+      pool(x,z,1.31,1.31,.54)
     }
     for(const [x,z,h] of site.lamps){
       pool(x,z,h*1.36,h*1.36,.79,true)
@@ -51,7 +51,8 @@ export function reservoir(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,fx:E
   const vp=fx.u.mirrorVP.value,mirror=new T.PerspectiveCamera()
   const frustum=new T.Frustum(),view=new T.Matrix4(),old=new T.Matrix4().multiplyScalar(0)
   const lake=new T.Box3(new T.Vector3(-255,0,-20.5),new T.Vector3(-61,.02,152.5))
-  let lastMirror=-10
+  let lastMirror=-10,valid=false
+  const oldEye=new T.Vector3(),oldForward=new T.Vector3()
   const dir=new T.Vector3()
   const hide=scene.children.filter(o=>o.name.startsWith('floor:')||o.name.startsWith('lamp:')||o.name.startsWith('weather:')||
     o instanceof T.Mesh&&/^(road|paving)-diffuse$/.test(o.material.map?.name))
@@ -64,11 +65,24 @@ export function reservoir(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,fx:E
     // The surface waves remain live in the main pass. A stationary reflection
     // only needs refreshes for moving actors, wind and the cloud layer.
     const now=fx.u.clockSec.value
-    if(old.equals(view)&&(!wet||now-lastMirror<(fx.u.avatar.value>.5?.066:.18)))return
+    camera.getWorldDirection(dir)
+    // The shader projects world positions through the last reflected view.
+    // Reuse that exact pair for a small translation, not a screen-space copy.
+    // Large pans and changes in light, zoom or camera mode refresh immediately.
+    const distant=!wet&&lake.distanceToPoint(camera.position)>19
+    const localActor=wet&&fx.u.avatar.value>.5
+    const lifetime=distant?.23:localActor?.049:.11
+    const age=now-lastMirror
+    if(valid&&age>=0&&age<lifetime&&oldEye.distanceToSquared(camera.position)<(distant?.42:localActor?.011:.0484)&&
+      oldForward.dot(dir)>(distant?.99967:.99996)&&mirror.projectionMatrix.elements[5]===camera.projectionMatrix.elements[5]&&
+      Math.abs(mirror.projectionMatrix.elements[8]+camera.projectionMatrix.elements[8])<1e-5)return
+    if(valid&&old.equals(view)&&age>=0&&age<(localActor?.049:distant?.28:.18))return
+    valid=true
+    oldEye.copy(camera.position);oldForward.copy(dir)
     lastMirror=now
     old.copy(view)
     mirror.position.copy(camera.position);mirror.position.y=.03-mirror.position.y
-    camera.getWorldDirection(dir);dir.y*=-1
+    dir.y*=-1
     mirror.up.set(0,-1,0)
     mirror.lookAt(dir.add(mirror.position));mirror.updateMatrixWorld()
     mirror.projectionMatrix.copy(camera.projectionMatrix)
@@ -88,7 +102,7 @@ export function reservoir(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,fx:E
       for(const o of visible)o.visible=true
     }
   }
-  return {refresh,dispose:()=>target.dispose(),invalidate:()=>old.multiplyScalar(0)}
+  return {refresh,dispose:()=>target.dispose(),invalidate:()=>{valid=false}}
 }
 
 // A short-range second shadow map follows the active skinned mesh. This
@@ -101,21 +115,26 @@ export function walkerShadow(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.Direct
   const u=fx.u
   u.silhouette.value=target.texture
   pass.layers.set(6)
-  function update(active:boolean,player:T.Vector3){
+  let prev=-1
+  const oldPosition=new T.Vector3(),oldSun=new T.Vector3()
+  function update(active:boolean,player:T.Vector3,still=false){
     u.avatar.value=Number(active)
-    if(!active)return
+    if(!active){prev=-1;return}
+    const now=u.clockSec.value
+    if(still&&now-prev<.092&&player.equals(oldPosition)&&oldSun.equals(sun.position))return
+    prev=now;oldPosition.copy(player);oldSun.copy(sun.position)
     dir.copy(sun.position).sub(sun.target.position).normalize()
     pass.position.copy(player).addScaledVector(dir,7)
     pass.lookAt(player);pass.updateMatrixWorld()
     u.shadowVP.value.multiplyMatrices(pass.projectionMatrix,pass.matrixWorldInverse)
-    const bg=scene.background,old=renderer.getRenderTarget(),prev=scene.overrideMaterial
+    const bg=scene.background,old=renderer.getRenderTarget(),oldOverride=scene.overrideMaterial
     renderer.getClearColor(saved)
     try{
       scene.background=null;scene.overrideMaterial=caster
       renderer.setClearColor(0x000000);renderer.setRenderTarget(target)
       renderer.render(scene,pass)
     }finally{
-      scene.overrideMaterial=prev;scene.background=bg
+      scene.overrideMaterial=oldOverride;scene.background=bg
       renderer.setRenderTarget(old);renderer.setClearColor(saved)
     }
   }

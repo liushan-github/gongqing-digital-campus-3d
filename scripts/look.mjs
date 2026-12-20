@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
+const sustained=process.argv.includes('--sustained')
 const browser=await chromium.launch({channel:process.env.QA_BROWSER||'chromium',args:['--enable-webgl','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
 const page=await browser.newPage({viewport:{width:1920,height:1080}})
 page.setDefaultTimeout(60000)
@@ -27,14 +28,14 @@ async function profile(weather){
  await page.keyboard.press('r')
  await page.keyboard.down('w')
  try{
-  const result=await page.evaluate(async()=>{
+  const result=await page.evaluate(async extended=>{
    const w=document.querySelector('.world')
    const start=performance.now(),dts=[],triangles=[],scales=new Set()
    let clock,last,before,minimum=Infinity
-   while(performance.now()-start<5100){
+   while(performance.now()-start<(extended?13000:5100)){
      const t=await new Promise(requestAnimationFrame)
      const s=w.dataset
-     if(last===s.metrics||t-start<1050)continue
+     if(last===s.metrics||t-start<(extended?3000:1050))continue
      if(clock)dts.push(t-clock)
      if(!before)before=s.player
      minimum=Math.min(minimum,Number(s.followClearance))
@@ -47,7 +48,7 @@ async function profile(weather){
    return {renderedIntervals:dts.length,ms:Math.round(ms),fps:+(1000*dts.length/ms).toFixed(1),
      p95ms:+dts[Math.floor(.95*dts.length)]?.toFixed(1),minClearance:minimum,scales:[...scales],
      triangles:Math.round(triangles.reduce((a,b)=>a+b,0)/triangles.length),before,after:w.dataset.player}
-  })
+  },sustained)
   console.log(weather,result)
   assert.ok(result.renderedIntervals>8&&result.before!==result.after&&result.minClearance>1)
   report.motion[weather]=result
@@ -62,6 +63,19 @@ async function shot(name,delay=480){
 try{
  await page.goto(pathToFileURL(resolve('dist/index.html')).href)
  await page.waitForSelector('.world[data-ready=true]')
+ if(sustained){
+   await click('.enter button')
+   await page.waitForSelector('.world[data-mode=third][data-walker=ready]')
+   report.warmupMs=3000
+   report.sampleMs=10000
+   report.renderer=await page.locator('.world canvas').evaluate(canvas=>{
+     const gl=canvas.getContext('webgl2'),ext=gl.getExtension('WEBGL_debug_renderer_info')
+     return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
+   })
+   for(const weather of ['clear','rain','snow'])await profile(weather)
+   report.status='通过'
+   writeFileSync('qa/sustained.json',JSON.stringify(report,null,2)+'\n')
+ }else{
  await shot('overview')
  await click('.holo-control button')
  await shot('holo',1600)
@@ -125,4 +139,5 @@ try{
  report.status='通过'
  writeFileSync('qa/roam.json',JSON.stringify(report,null,2)+'\n')
  console.log('screenshots complete')
+ }
 } finally{await browser.close()}

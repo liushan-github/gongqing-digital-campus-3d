@@ -20,6 +20,10 @@ uniform float clockSec, hologram, layerID, age, surface;
 uniform vec3 hit;
 uniform vec4 region[8];
 uniform sampler2D lightAtlas;
+#ifdef GLASS_PANE
+varying float windowSeed;
+uniform sampler2D reflectedTrees;
+#endif
 uniform sampler2D silhouette;
 uniform mat4 shadowVP;
 uniform float avatar,daylight,lampStrength,wetness,snowCover,wind,clouds,sunset,analysisFocus;
@@ -93,7 +97,7 @@ const lighting=`
       vec2 tap=vec2(.0028,.0028);
       float coverShadow=texture2D(silhouette,s.xy+tap).r+texture2D(silhouette,s.xy-tap).r+
                  texture2D(silhouette,s.xy+vec2(tap.x,-tap.y)).r+texture2D(silhouette,s.xy+vec2(-tap.x,tap.y)).r;
-      outgoingLight*=1.-coverShadow*vec3(.096,.087,.068)*(.18+.82*daylight)*(1.-.77*clouds);
+      outgoingLight*=1.-coverShadow*vec3(.077,.070,.055)*(.18+.82*daylight)*(1.-.77*clouds);
     }
   }
   if(surface==3.){
@@ -103,13 +107,44 @@ const lighting=`
   }
   ${botanicalLight}
   #ifdef PAVING
-    outgoingLight*=1.55;
+    vec2 gridTile=wp.xz*1.11111;
+    vec2 gap=abs(fract(gridTile+.5)-.5);
+    vec2 aa=max(fwidth(gridTile),vec2(.0005));
+    vec2 seam=(1.-smoothstep(vec2(.001),aa+.004,gap))*(1.-smoothstep(vec2(.009),vec2(.11),aa));
+    float joints=max(seam.x,seam.y);
+    float variations=(hash21(floor(gridTile))-.5)*(1.-smoothstep(.06,.52,length(aa)));
+    outgoingLight*=1.56*(1.+.124*variations-.45*joints);
+  #endif
+  #ifdef MARKING
+    vec2 q=wp.xz;
+    float footprint=length(fwidth(q));
+    float edge=max(abs(vLocal.x),abs(vLocal.y));
+    // Adjacent paint passes have separate roller starts and chip fields.
+    // The soft shoulder tracks the actual edges and stays still under pans.
+    vec2 wear=q+(wp.x<0.?vec2(13.57,-23.46):vec2(-8.21,19.65));
+    float bristle=breeze(wear*31.)*(1.-smoothstep(.015,.07,footprint));
+    float broken=breeze(wear*vec2(9.1,6.5))+.54*breeze(wear*vec2(4.6,1.3))+1.13*bristle;
+    float flake=smoothstep(.42,.84,broken+.32*smoothstep(.34,.5,edge));
+    outgoingLight*=.71+.17*breeze(q*1.36)+.19*bristle-.53*flake;
   #endif
   #ifdef ROAD
     float edge=min(abs(abs(wp.x)-8.),abs(abs(wp.x-57.)-4.5));
     float strip=cos((wp.x+sin(wp.z*.6)*.032)*4.59);
-    float tyre=1.-.10*pow(max(0.,cos(wp.x*4.59+sin(wp.z*.57)*.04)),4.);
-    outgoingLight*=vec3(.89,.91,.97)*(1.-.24*exp(-edge*2.)+.061*strip)*tyre;
+    float tyre=1.-.078*pow(max(0.,cos(wp.x*4.59+sin(wp.z*.57)*.04)),4.);
+    float grime=breeze(wp.xz*.32)+.43*breeze(wp.xz*.95);
+    float aggregate=breeze(wp.xz*52.)*(1.-smoothstep(.012,.043,length(fwidth(wp.xz))));
+    float margin=exp(-edge*2.);
+    outgoingLight*=vec3(.93,.94,.98)*(1.-.36*margin+.045*strip+.17*grime+.24*aggregate)*tyre;
+    outgoingLight+=vec3(.028,.019,.012)*margin*(.49+grime)*daylight;
+    // Sealed maintenance joints, small patches and lateral wear at the wheel track.
+    float aaRoad=max(.001,length(fwidth(wp.xz)));
+    float fracture=abs(wp.x+2.06+breeze(wp.xz*vec2(.16,.74))*.24+.055*breeze(wp.xz*3.9));
+    float lengthMask=smoothstep(.08,.3,breeze(wp.xz*.17)+.16*grime);
+    float repairZone=max(abs(wp.x+3.46)-.48,abs(wp.z-90.7)-.87)+.043*breeze(wp.xz*9.);
+    float joint=min(abs(repairZone),fracture);
+    outgoingLight*=(1.-.115*(1.-smoothstep(-.028,aaRoad,repairZone)))*
+      (1.-.38*(1.-smoothstep(.004,.012+aaRoad,joint))*max(lengthMask,step(abs(repairZone),.08))*
+      (1.-smoothstep(.013,.083,aaRoad)));
   #endif
   ${finishLight}
   #ifdef LAKE
@@ -148,7 +183,7 @@ const lighting=`
 `
 
 export function makeFX(){
-  const u={analysisField:{value:null as T.Texture|null},analysisFocus:{value:-1},
+  const u={reflectedTrees:{value:null as T.Texture|null},analysisField:{value:null as T.Texture|null},analysisFocus:{value:-1},
     sunDir:{value:new T.Vector3()},daylight:{value:1},lampStrength:{value:0},sunset:{value:0},
     ice:{value:0},puddles:{value:0},rain:{value:0},flakes:{value:0},
     gradeMap:{value:terrainTexture()},lastImpact:{value:-5},
@@ -165,7 +200,7 @@ export function makeFX(){
     const type=page.startsWith('glass')?'GLASS_PANE':page.startsWith('masonryBrick')?'BRICK':
       page==='stone'||page.startsWith('masonry')?'WALL':page==='roofDeck'?'ROOF':
       /lampcore|Lantern|LED|Diffuser/.test(page)?'LUMINAIRE':surface===4?'AURA':surface===1?'LAKE':
-      ['paving','lawn','road','canopy','foliage','hedge'].includes(page)?page.toUpperCase():'COMMON'
+      ['paving','lawn','road','canopy','foliage','hedge','marking'].includes(page)?page.toUpperCase():'COMMON'
     const scale=page==='paving'?1.8:page==='road'?2.1:page==='lawn'?2.24:0
     m.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,u,{surface:{value:surface}})
@@ -188,6 +223,10 @@ export function makeFX(){
           #endif
         `:type==='WALL'||type==='BRICK'?wallUV:''}
       `)
+      if(type==='GLASS_PANE'){
+        shader.vertexShader='attribute float paneStyle; varying float windowSeed;\n'+shader.vertexShader
+          .replace('#include <begin_vertex>','#include <begin_vertex>\nwindowSeed=paneStyle;')
+      }
       shader.fragmentShader='#define '+type+'\n'+declarations+shader.fragmentShader
         .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+finishRoughness)
         .replace('#include <opaque_fragment>',lighting+'\n#include <opaque_fragment>')

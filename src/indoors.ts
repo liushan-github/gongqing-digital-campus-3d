@@ -21,10 +21,24 @@ function openBook(){
   const book=new T.Group()
   const leaf=paint(768,512,()=>{})
   const ctx=(leaf.image as HTMLCanvasElement).getContext('2d')!
-  const page=new T.Mesh(new T.PlaneGeometry(.34,.234).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:leaf}))
-  const cover=new T.Mesh(new T.BoxGeometry(.354,.022,.246),new T.MeshStandardMaterial({color:0x285455}))
-  book.add(cover,page)
-  page.position.y=.0115
+  // Bound pages curve outward from the stitched gutter. Keep the surface
+  // fixed at the fore-edge where the reading pose grips the two covers.
+  const paper=new T.PlaneGeometry(.34,.234,64,8).rotateX(-Math.PI/2)
+  const pos=paper.attributes.position
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),a=Math.abs(x)/.17
+    const bow=.011*Math.sin(Math.PI*Math.pow(a,.54))*(1-a*.57)
+    const corner=.0029*Math.pow(a,6)*T.MathUtils.smoothstep(-z,.063,.117)
+    pos.setY(i,.0118+bow+corner)
+  }
+  paper.computeVertexNormals()
+  leaf.anisotropy=4
+  const page=new T.Mesh(paper,new T.MeshStandardMaterial({map:leaf,roughness:.89,emissive:0xfff3df,emissiveMap:leaf,emissiveIntensity:.23}))
+  const cover=new T.Mesh(new T.BoxGeometry(.354,.005,.246),new T.MeshStandardMaterial({color:0x285455}))
+  cover.position.y=-.008
+  const stack=new T.Mesh(new T.BoxGeometry(.340,.017,.234),new T.MeshStandardMaterial({color:0xd9cbb4,roughness:.91}))
+  stack.position.y=.00295
+  book.add(cover,stack,page)
   book.rotation.order='YXZ'
   let cache=''
   function update(s:Study,p:T.Vector3){
@@ -39,18 +53,30 @@ function openBook(){
     // Canvas top points toward the spine's far end when facing -Z.
     ctx.save();ctx.translate(768,512);ctx.rotate(Math.PI)
     ctx.fillStyle='#fff5df';ctx.fillRect(0,0,768,512)
-    ctx.fillStyle='#bea788';ctx.fillRect(382,0,4,512)
+    const seam=ctx.createLinearGradient(337,0,431,0)
+    for(const [at,color] of [[0,'#fff5df'],[.39,'#ebd9bd'],[.5,'#a0876b'],[.59,'#ede1cd'],[1,'#fff5df']] as const)seam.addColorStop(at,color)
+    ctx.fillStyle=seam;ctx.fillRect(337,0,94,512)
+    cover.material.color.set(b.color)
+    const breaks=Array.from(content.matchAll(/[，。？！]/g),v=>v.index!+1).filter(j=>j<content.length)
+    const half=breaks.sort((a,b)=>Math.abs(a-content.length/2)-Math.abs(b-content.length/2))[0]??Math.ceil(content.length/2)
     for(let i=0;i<2;i++){
       const x=38+i*384
-      ctx.fillStyle=b.color;ctx.font='bold 29px serif';ctx.fillText(b.title,x,72)
+      ctx.fillStyle=b.color;ctx.font='bold 28px serif';ctx.fillText(i?b.category:b.title,x,72)
+      ctx.fillRect(x,91,301,1.3)
       ctx.fillStyle='#292b2a';ctx.font='24px serif'
-      const half=Math.ceil(content.length/2),part=content.slice(i*half,(i+1)*half)
-      for(let n=0;n<part.length;n+=13)ctx.fillText(part.slice(n,n+13),x,131+Math.floor(n/13)*39)
+      const part=i?content.slice(half):content.slice(0,half)
+      let row=0
+      for(let n=0;n<part.length;){
+        let end=n+12
+        if(/[，。？！]/.test(part.charAt(end)))end++
+        ctx.fillText(part.slice(n,end),x,141+row++*41)
+        n=end
+      }
       ctx.fillText(String(2*s.page+i+1),x+140,468)
     }
     ctx.restore();leaf.needsUpdate=true
   }
-  return {book,update,dispose:()=>{leaf.dispose();for(const m of [page,cover]){m.geometry.dispose();m.material.dispose()}}}
+  return {book,update,dispose:()=>{leaf.dispose();for(const m of [page,cover,stack]){m.geometry.dispose();m.material.dispose()}}}
 }
 
 export function studySpaces(socket:T.Group,shade:T.Mesh,outdoor:T.Scene){
@@ -66,6 +92,7 @@ export function studySpaces(socket:T.Group,shade:T.Mesh,outdoor:T.Scene){
     instructor.position.set(-3.31,0,-6.64)
     instructor.traverse(o=>{
       if(o instanceof T.SkinnedMesh){
+        o.castShadow=true
         o.material=o.material.clone()
         o.material.color.multiply(new T.Color(0xd2e0e4))
         tints.push(o.material)
@@ -80,7 +107,7 @@ export function studySpaces(socket:T.Group,shade:T.Mesh,outdoor:T.Scene){
     socket.removeFromParent();shade.removeFromParent()
     area?.dispose()
     room=next
-    area=next==='hall'?createClassroom():next==='library'?createLibrary():undefined
+    area=next==='hall'?createClassroom(outdoor):next==='library'?createLibrary(outdoor):undefined
     const stage=area?.scene??outdoor
     stage.add(socket,shade)
     stage.add(reading.book)
@@ -92,10 +119,26 @@ export function studySpaces(socket:T.Group,shade:T.Mesh,outdoor:T.Scene){
     const p=area.seats[id]
     return p?{...p,y:0,angle:Math.PI}:undefined
   }
+  // Points are on the edge facing the aisle. Use the same object indices
+  // as the ray-pick and seating code so an icon cannot select another seat.
+  function anchor(zone:string,out:T.Vector3){
+    if(zone==='hall')return out.set(102.46,2.18,129.33)
+    if(zone==='library')return out.set(14.56,2.14,-94.29)
+    if(zone.startsWith('shelf')){
+      if(!area||!('shelves' in area))return
+      const p=area.shelves[Number(zone.slice(5))]
+      if(p)return out.set(Math.sign(p.x)*1.91,1.58,p.z+.85)
+      return
+    }
+    const p=seat(Number(zone.replace(/^\D+/,'')))
+    if(!p)return
+    return area?out.set(p.x-Math.sign(p.x)*.21,.89,p.z+.18):
+      out.set(p.x+.26*Math.sin(p.angle),p.y+.71,p.z+.46)
+  }
   function near(p:Desk){
     if(!area){
-      for(const [id,x,z] of [['hall',101,130],['library',13,-96]] as const){
-        if(Math.abs(p.x-x)<12&&p.z>z-1&&p.z-z<30)return id
+      for(const [id,x,z] of [['hall',101,129],['library',13,-94.5]] as const){
+        if(Math.abs(p.x-x)<4.8&&p.z>z&&p.z-z<7.7)return id
       }
       const b=nearest(benches,p,2.7)
       return b>=0?'bench'+b:''
@@ -153,5 +196,5 @@ export function studySpaces(socket:T.Group,shade:T.Mesh,outdoor:T.Scene){
     instructor?.traverse(o=>{if(o instanceof T.SkinnedMesh)o.skeleton.dispose()})
     tints.forEach(m=>m.dispose())
   }
-  return {change,teacher,seat,near,pick,clear,update,dispose}
+  return {change,teacher,seat,anchor,near,pick,clear,update,dispose}
 }

@@ -100,67 +100,68 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
   }
 
   // Keep the planting detail independent of the path and collision seeds.
-  const sprig=random(4481),flora=random(7839)
-  const leafPalette=[0x688439,0x799a4b,0x5a7a3d,0x96a853,0x4f783f,0x87934c]
+  const sprig=random(4481),flora=random(7839),petal=random(9011),shoot=random(872)
+  const leafPalette=[0x638139,0x7a8f46,0x4e713e,0x9d9e62,0x47663c,0x808c4c]
   const pickGreen=()=>leafPalette[Math.floor(sprig()*leafPalette.length)]
-  function tuft(x:number,y:number,z:number,color:number,size:number){
-    const a=r()*2*PI,b=size*(.65+r()*.7),dx=sin(a)*b,dz=cos(a)*b
-    // A folded leaf with a raised midrib, darker underside and yellow-green tip.
-    const n=leaves.vertex(x,y-.13,z,color,.55)
-    leaves.vertex(x+dx*.42+dz*.22,y+.044,z+dz*.42-dx*.22,color,1.08)
-    leaves.vertex(x+dx,y+b*.55,z+dz,pickGreen(),1.43)
-    leaves.vertex(x+dx*.42-dz*.19,y+.038,z+dz*.42+dx*.19,color,.95)
-    leaves.vertex(x+dx*.48,y+.082,z+dz*.48,color,1.49)
-    leaves.indices.push(n,n+1,n+4,n+4,n+1,n+2,n+4,n+2,n+3,n,n+4,n+3)
+  // Narrow arching leaves grow from staggered basal rosettes. A taller
+  // blade continues a little past the bend, while older ones droop.
+  function spray(x:number,y:number,z:number,size:number,base:number,thick:boolean){
+    const angle=2*PI*shoot(),shade=.71+shoot()*.32+.16*sin(x*2.3-z)
+    const spread=(.47+.49*shoot())*size,stature=(.78+.37*shoot())*(y+.097+size*.41)
+    const color=shoot()<.34?base:pickGreen()
+    const count=thick?7:3
+    for(let k=0;k<count;k++){
+      const a=angle+k*2.39996+shoot()*.63,dx=sin(a),dz=cos(a)
+      const travel=spread*(.18+.8*shoot()),w=(.014+.018*shoot())*(.75+.4*size)
+      const high=stature*(.56+.44*shoot()),lift=high*(.38+.62*shoot())
+      const bx=x+(shoot()-.5)*.132,bz=z+(shoot()-.5)*.132
+      const tone=shoot()<.63?color:pickGreen()
+      const n=leaves.vertex(bx-dz*w,-.108,bz+dx*w,base,.34)
+      leaves.vertex(bx+dz*w,-.108,bz-dx*w,base,.48)
+      const bend=.23+.19*shoot(),x1=bx+dx*travel*bend,z1=bz+dz*travel*bend
+      leaves.vertex(x1-dz*w,-.089+high*.84,z1+dx*w,tone,shade*.87)
+      leaves.vertex(x1+dz*w,-.089+high*.80,z1-dx*w,tone,shade*1.12)
+      leaves.vertex(bx+dx*travel,-.089+lift,bz+dz*travel,tone,shade*1.43)
+      leaves.indices.push(n,n+1,n+2,n+1,n+3,n+2,n+2,n+3,n+4)
+    }
   }
   // Connect each cluster to the mound and each bloom to a common receptacle.
   // Petals share their notched rim so there are no detached flower triangles.
   function bloom(x:number,y:number,z:number,tone:number){
-    const radius=.101+r()*.091,phase=2*PI*flora()
+    const radius=.074+r()*.065,phase=2*PI*flora()
     const stem=leaves.vertex(x-.009,-.11,z,0x355426,.54)
     leaves.vertex(x+.009,-.11,z+.003,0x507333,.78)
     leaves.vertex(x+.013,y,z,0x729142,1.05)
     leaves.vertex(x-.013,y,z,0x507733,.94)
     leaves.indices.push(stem,stem+1,stem+2,stem,stem+2,stem+3)
-    const count=2+Math.floor(2*flora())
+    const count=1+Math.floor(1.36*flora())
     for(let k=0;k<count;k++){
       const a=k*2.4+phase,d=radius*Math.sqrt(k/count)
       const xx=x+sin(a)*d,yy=y+radius*.49-d*.34,zz=z+cos(a)*d
       const scale=radius*(.42+flora()*.22)
-      const n=leaves.vertex(xx,yy,zz,0xffcd4a,1.55)
+      const n=leaves.vertex(xx,yy+scale*.13,zz,0xfac947,1.65)
       leaves.indices.push(stem+2,n,stem+3)
       const tilt=flora()*.48-.24
-      for(let i=0;i<10;i++){
-        const u=i*PI/5+a,dx=cos(u)*scale,dz=sin(u)*scale
-        const reach=i%2?.48:.94+.22*flora()
-        const rise=scale*(.19+.29*flora())+dx*tilt
-        leaves.vertex(xx+dx*reach,yy+rise*reach,zz+dz*reach,tone,i%2?.87:1.35+.24*flora())
-        leaves.indices.push(n,n+1+((i+1)%10),n+1+i)
+      // A small ochre disc and five flared lobes. Their cupped edges share
+      // a crease with the next lobe and never float above the receptacle.
+      const ring:number[]=[]
+      for(let i=0;i<5;i++){
+        const u=i*PI*.4+a
+        ring.push(leaves.vertex(xx+cos(u)*scale*.24,yy,zz+sin(u)*scale*.24,0xe59c32,1.29))
       }
-    }
-  }
-  function crown(x:number,y:number,z:number,size:number,base:number){
-    const angle=2*PI*sprig(),tone=sprig()<.72?pickGreen():base
-    const peak=leaves.vertex(x+size*(sprig()-.5)*.62,y+size*(.81+.3*sprig()),z,tone,1.56)
-    const rim:number[]=[]
-    for(let j=0;j<4;j++){
-      const a=angle+2*PI*j/4,dx=sin(a)*size,dz=cos(a)*size
-      const scale=.75+.5*sprig()
-      rim.push(leaves.vertex(x+dx*scale,y+size*(.11+.65*sprig()),z+dz*scale,
-        sprig()<.32?pickGreen():tone,.91+sprig()*.63))
-      leaves.vertex(x+.79*dx+.28*dz,y-size*(.56+.41*sprig()),z+.79*dz-.28*dx,base,.79)
-      // A flared leaf catches the light beyond each crown's silhouette.
-      if(j===0){
-        const n=leaves.vertex(x+dx*.57,y,z+dz*.57,tone,.86)
-        leaves.vertex(x+dx+dz*.19,y+.59*size,z+dz-dx*.19,tone,1.32)
-        leaves.vertex(x+dx*1.42,y+size*(.48+.57*sprig()),z+dz*1.42,pickGreen(),1.6)
-        leaves.vertex(x+dx-dz*.18,y+.51*size,z+dz+dx*.18,tone,1.16)
-        leaves.indices.push(n,n+1,n+2,n,n+2,n+3)
+      for(let i=0;i<5;i++){
+        const u=(i+.5)*PI*.4+a,dx=cos(u)*scale,dz=sin(u)*scale
+        const h=scale*(.12+.17*flora())+dx*tilt
+        const reach=.80+.17*flora()
+        const spread=.36+.09*flora()
+        const left=ring[i],right=ring[(i+1)%5]
+        const edge=leaves.vertex(xx+dx*reach+dz*spread,yy+h,zz+dz*reach-dx*spread,tone,1.15+.27*petal())
+        leaves.vertex(xx+dx*(reach+.17),yy+h+scale*.075,zz+dz*(reach+.17),tone,1.51+.17*petal())
+        leaves.vertex(xx+dx*reach-dz*spread,yy+h+scale*.05,zz+dz*reach+dx*spread,tone,1.25)
+        leaves.vertex(xx+dx*.53,yy+h*.21,zz+dz*.53,tone,.86)
+        leaves.indices.push(n,right,left,left,right,edge+3,left,edge+3,edge,edge,edge+3,edge+1,
+          edge+1,edge+3,edge+2,edge+2,edge+3,right)
       }
-    }
-    for(let j=0;j<4;j++){
-      const a=rim[j],b=rim[(j+1)%4]
-      leaves.indices.push(peak,a,b,a,a+1,b,b,a+1,b+1)
     }
   }
   // Meandering planted ribbons, tapered clear of path intersections. The
@@ -184,17 +185,19 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
         const top=h*(.2+.8*edge)+.053*r()-.04
         const off=w*a*(.92+.15*r())
         const mound=top*(.67+.11*sin(t*76+j*1.8)+.14*sprig())
-        row.push([off*.77,mound,(.89+.81*edge)*(.73+r()*.56)])
+        // The core is a low, shaded litter bed. Only blades form the skyline.
+        row.push([off*.74,mound*.29-.06,(.44+.44*edge)*(.73+r()*.56)])
         if(h<.075)continue
         const along=(sprig()-.5)*.18,dx=off*.76
         const xx=x+nx*dx+nz*along,zz=z+nz*dx-nx*along
         const size=Math.min(w*.47,.49,h*.66)*(.77+.45*sprig())
-        if(j%2===0&&h>.13)crown(xx,mound,zz,size,color)
-        tuft(xx,mound,zz,pickGreen(),.17+.16*r())
+        // Preserve the path seed independent of blade geometry.
+        const heightGain=.88+.21*r(),reach=.74+.49*r(),density=.63+.56*r()
+        spray(xx,mound*heightGain,zz,size*reach,color,j%2===0&&h*density>.11)
         if(flowers&&Math.abs(j)<3&&sin(phase+t*33)>.07&&r()<.31){
-          const y=mound+(j%2===0?size*.83:.073)
+          const y=mound+(j%2===0?size*.51:.044)
           bloom(xx,y,zz,flowers)
-          bloom(xx+.074,y+.022,zz-.064,flowers)
+          r() // preserve the following station and collision sequence
         }
       }
       const reach=Math.max(.032,Math.min(w*1.08+.078,available+.085))
@@ -278,10 +281,19 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
       {
         float foliageDetail=(1.-smoothstep(4.,20.,length(vViewPosition)))*
             smoothstep(.013,.072,diffuseColor.g-diffuseColor.r);
-        if(foliageDetail>.001){
+        {
           vec2 leafUV=vCampus.xz+vec2(-.76,.57)*vCampus.y;
-          float mottling=breeze(leafUV*16.)+.46*breeze(leafUV*37.);
-          diffuseColor.rgb*=1.+foliageDetail*.42*mottling;
+          // At eye level add the grouped edges and midribs of a clipped
+          // shrub. Filter them out gradually before they become sub-pixel.
+          vec2 q=leafUV*vec2(9.,14.);
+          float detail=1.-smoothstep(.16,1.1,length(fwidth(q)));
+          float mottling=breeze(leafUV*8.)+.55*breeze(leafUV*22.)*detail;
+          q.x+=floor(q.y)*.57;
+          vec2 p=fract(q)-.5;
+          float radius=length(vec2(p.x,p.y+p.x*(hash21(floor(q))-.5)))*2.;
+          float rim=smoothstep(.54,.94,radius);
+          float spine=1.-smoothstep(.014,.105,abs(p.y));
+          diffuseColor.rgb*=1.+foliageDetail*(.47*mottling+detail*(.18*spine-.22*rim+.085));
         }
       }
     `)

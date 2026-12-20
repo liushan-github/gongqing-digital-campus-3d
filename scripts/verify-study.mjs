@@ -27,6 +27,17 @@ const shot=async name=>{
   report.frames[name]={mode,room,seated,nearby,player,motion,camera,metrics,student}
   await page.screenshot({path:'qa/'+name+'.png'})
 }
+async function icon(zone){
+  const button=qs('[data-anchor="'+zone+'"] [data-interact]')
+  await button.waitFor({state:'visible'})
+  const box=await button.boundingBox()
+  assert.ok(box.x>0&&box.y>145&&box.x+box.width<=1920&&box.y+box.height<=1080)
+  assert.ok(box.width<=54&&box.height<=54)
+  assert.equal(await button.locator('svg').count(),1)
+  assert.ok(await button.getAttribute('aria-label'))
+  ;(report.anchors??={})[zone]=box
+  return button
+}
 const go=async id=>{
   await click('[data-tool=visit]')
   await click('[data-go='+id+']')
@@ -42,6 +53,10 @@ try{
   await when('ready','true')
   await click('.enter button');await when('walker','ready')
   assert.equal(await qs('.gestures').count(),0)
+  assert.equal(await qs('[data-anchor]').count(),0)
+  const camera=await state()
+  if(camera.pipeline==='hdr')assert.ok(+camera.bloom>=.8&&+camera.focus>2)
+  report.pipeline={mode:camera.pipeline,bloom:camera.bloom,focus:camera.focus}
   await actor()
   await shot('actions')
   await click('[data-action=wave]')
@@ -50,7 +65,8 @@ try{
   await go('hall')
   await shot('classroom')
   const start=await state()
-  await key('e');await when('motion','lesson')
+  await (await icon(start.nearby)).click();await when('motion','lesson')
+  assert.equal('seat'+(await state()).seated,start.nearby)
   await shot('lesson')
   assert.ok((await qs('.lecture').innerText()).includes('光的方向与明暗'))
   await click('[data-next]')
@@ -67,10 +83,11 @@ try{
   assert.equal((await state()).player,start.player)
   await key('Escape');await when('room','outside')
   await when('nearby','hall')
-  await key('e');await when('room','hall')
+  await (await icon('hall')).click();await when('room','hall')
   await click('.tourbar > button:first-child')
   await when('room','outside')
   await go('library')
+  await icon('shelf0')
   await shot('library-room')
   // The aisle-facing spines on the left are an actual 3D pick target.
   await page.mouse.click(612,513)
@@ -92,7 +109,7 @@ try{
   await key('v');await when('mode','third')
   await key('e');await when('seated','-1')
   await key('Escape');await when('room','outside')
-  await key('e');await when('room','library')
+  await (await icon('library')).click();await when('room','library')
   await key('e');await when('motion','read')
   assert.equal(await qs('.reader p').innerText(),content)
   await click('.tourbar > button:first-child')
@@ -114,7 +131,15 @@ try{
   await go('gallery')
   await when('nearby','bench1')
   const before=await state()
-  await key('e');await when('motion','rest')
+  const bench=await icon('bench1')
+  await key('v');await when('mode','first')
+  await page.mouse.move(940,610);await page.mouse.down()
+  await page.mouse.move(1580,610,{steps:5});await page.mouse.up()
+  await bench.waitFor({state:'hidden'})
+  await page.mouse.move(1580,610);await page.mouse.down()
+  await page.mouse.move(940,610,{steps:5});await page.mouse.up()
+  await key('v');await when('mode','third')
+  await (await icon('bench1')).click();await when('motion','rest')
   await shot('gallery')
   assert.ok(+(await state()).followClearance>1.85)
   await page.mouse.move(1138,566)

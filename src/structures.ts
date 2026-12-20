@@ -8,6 +8,30 @@ import file from '../model/blender/campus.glb?url'
 import sky from '../model/environment/evening-field.hdr?url'
 
 type Cladding=ReturnType<typeof import('./surfaces').surfaceMaps>['wall']
+// One stable random number per connected pane. The exported quads may
+// arrive in any index order after Meshopt. A strip must never change from
+// one triangle to the next or follow the camera as it moves.
+function paneStyles(g:T.BufferGeometry,door:boolean){
+  const n=g.getAttribute('position').count
+  const parents=Int32Array.from({length:n},(_,i)=>i)
+  const root=(a:number):number=>{
+    while(parents[a]!==a){parents[a]=parents[parents[a]];a=parents[a]}
+    return a
+  }
+  const idx=g.getIndex()
+  for(let i=0;i<(idx?.count??n);i+=3){
+    const a=root(idx?.getX(i)??i)
+    parents[root(idx?.getX(i+1)??i+1)]=a
+    parents[root(idx?.getX(i+2)??i+2)]=a
+  }
+  const value=new Float32Array(n)
+  for(let i=0;i<n;i++){
+    const seed=Math.sin((root(i)+17)*73.231)*23891.17
+    value[i]=door?-1:seed-Math.floor(seed)
+  }
+  g.setAttribute('paneStyle',new T.BufferAttribute(value,1))
+}
+
 export async function architecture(fx:Effects,wall:Cladding,brick:Cladding){
   const [{scene},environment]=await Promise.all([
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file),new HDRLoader().loadAsync(sky)
@@ -29,6 +53,7 @@ export async function architecture(fx:Effects,wall:Cladding,brick:Cladding){
       m.roughness=.94
     }
     if(key.startsWith('glass')){
+      paneStyles(o.geometry,key==='glassDoor')
       m.metalness=.22;m.roughness=.19
       m.envMapIntensity=1.12
     }

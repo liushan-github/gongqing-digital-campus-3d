@@ -1,7 +1,7 @@
 {
   "timeZone": "Asia/Shanghai",
-  "testedAt": "2026-12-20 04:24:39",
-  "sha256": "b9033f58919984389483aaa9236aa509867d777a55ba3abfaa326cdcf982b27f",
+  "testedAt": "2026-12-20 10:03:03",
+  "sha256": "28b9f8166e5275e9d7c8292ae57dd268596eacbdb59577382552dffff328d9ac",
   "status": "通过",
   "errors": [],
   "frames": {
@@ -12,7 +12,7 @@
       "player": "-2.400,0.052,95.000",
       "motion": "idle",
       "camera": "-2.514,2.140,99.573",
-      "metrics": "29,132,2633916",
+      "metrics": "41,184,2184989",
       "student": "male"
     },
     "classroom": {
@@ -22,8 +22,8 @@
       "nearby": "seat36",
       "player": "0.000,0.005,6.400",
       "motion": "idle",
-      "camera": "1.021,2.279,7.830",
-      "metrics": "166,26,782266",
+      "camera": "0.000,2.096,7.781",
+      "metrics": "277,58,922958",
       "student": "male"
     },
     "lesson": {
@@ -34,7 +34,7 @@
       "player": "-1.320,0.000,5.440",
       "motion": "lesson",
       "camera": "-0.800,1.760,7.560",
-      "metrics": "267,26,782266",
+      "metrics": "394,57,922956",
       "student": "male"
     },
     "lecture": {
@@ -45,29 +45,29 @@
       "player": "-1.320,0.000,5.440",
       "motion": "clap",
       "camera": "-1.320,1.180,5.440",
-      "metrics": "346,23,419266",
+      "metrics": "801,51,559908",
       "student": "female"
     },
     "library-room": {
       "mode": "third",
       "room": "library",
       "seated": "-1",
-      "nearby": "",
-      "player": "0.000,0.005,6.400",
+      "nearby": "shelf0",
+      "player": "0.000,0.005,5.530",
       "motion": "idle",
-      "camera": "1.021,2.279,7.830",
-      "metrics": "432,33,466299",
+      "camera": "0.000,2.523,7.789",
+      "metrics": "984,55,686201",
       "student": "female"
     },
     "borrow": {
       "mode": "third",
       "room": "library",
       "seated": "-1",
-      "nearby": "",
-      "player": "0.000,0.005,6.400",
+      "nearby": "seat0",
+      "player": "0.000,0.005,5.530",
       "motion": "idle",
-      "camera": "1.021,2.279,7.830",
-      "metrics": "521,33,466299",
+      "camera": "0.000,2.523,7.789",
+      "metrics": "1053,55,686201",
       "student": "female"
     },
     "reading": {
@@ -78,7 +78,7 @@
       "player": "-2.120,0.000,-1.580",
       "motion": "read",
       "camera": "-1.120,1.680,-0.500",
-      "metrics": "601,23,466169",
+      "metrics": "1165,48,686765",
       "student": "female"
     },
     "book": {
@@ -89,7 +89,7 @@
       "player": "-2.120,0.000,-1.580",
       "motion": "read",
       "camera": "-2.120,1.180,-1.580",
-      "metrics": "702,22,150407",
+      "metrics": "1290,45,370999",
       "student": "female"
     },
     "book-male": {
@@ -100,7 +100,7 @@
       "player": "-2.120,0.000,-1.580",
       "motion": "read",
       "camera": "-2.120,1.260,-1.580",
-      "metrics": "766,22,165601",
+      "metrics": "1471,45,386193",
       "student": "male"
     },
     "outdoor-reading": {
@@ -111,7 +111,7 @@
       "player": "-56.520,0.064,68.500",
       "motion": "read",
       "camera": "-58.454,2.225,70.701",
-      "metrics": "857,118,2335236",
+      "metrics": "1676,173,2095029",
       "student": "male"
     },
     "gallery": {
@@ -122,8 +122,45 @@
       "player": "-56.520,0.064,68.500",
       "motion": "rest",
       "camera": "-58.454,1.457,70.701",
-      "metrics": "929,123,2335498",
+      "metrics": "1989,178,2112919",
       "student": "male"
+    }
+  },
+  "pipeline": {
+    "mode": "hdr",
+    "bloom": "0.9",
+    "focus": "4.575"
+  },
+  "anchors": {
+    "seat36": {
+      "x": 546,
+      "y": 677,
+      "width": 36,
+      "height": 36
+    },
+    "hall": {
+      "x": 852,
+      "y": 343,
+      "width": 36,
+      "height": 36
+    },
+    "shelf0": {
+      "x": 387.5,
+      "y": 468,
+      "width": 36,
+      "height": 36
+    },
+    "library": {
+      "x": 861,
+      "y": 348,
+      "width": 36,
+      "height": 36
+    },
+    "bench1": {
+      "x": 835,
+      "y": 670,
+      "width": 36,
+      "height": 36
     }
   }
 }

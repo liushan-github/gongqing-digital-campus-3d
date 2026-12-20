@@ -1,10 +1,12 @@
 import * as T from 'three'
+import {textureURL} from './resources'
+import {interiorMaterials,windowTrees,mitredStock,turnedPart,tagBatch,windowGlass} from './interiorMaterials'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
 type Ctx=CanvasRenderingContext2D
 type Point=[x:number,y:number,z:number]
 type Obstacle={x:number,z:number,w:number,d:number,h:number}
-type Seat={x:number,z:number}
+type Seat={x:number,z:number,deskX:number,originZ:number,yaw:number}
 type Draw=(c:Ctx)=>void
 const {PI,sin,cos,sqrt,max,min}=Math
 const tau=2*PI
@@ -142,27 +144,11 @@ function blackboard(c:Ctx){
   }
 }
 
-function oak(c:Ctx){
-  const r=seeded(91)
-  c.fillStyle='#e6ba88';c.fillRect(0,0,768,384)
-  for(let j=0;j<1840;j++){
-    const y=r()*384,x=r()*1030-350,len=70+r()*724
-    const a=r()*2.5+.5
-    c.strokeStyle=r()>.46?'#7d472611':'#fff2c426';c.lineWidth=r()**3*2+.28
-    c.beginPath()
-    for(let i=0;i<=len;i+=16){
-      const k=x+i
-      c.lineTo(k,y+a*sin(k*.013+y*.028)+2*sin(k*.006+y*.012)+r()*.65)
-    }
-    c.stroke()
-  }
-}
-
 function terrazzo(c:Ctx,seats:Seat[]){
   const r=seeded(86)
   for(let i=0;i<15;i++)for(let j=0;j<20;j++){
     const x=i*80,y=j*80
-    c.fillStyle='hsl(39,16%,'+(80+r()*3)+'%)';c.fillRect(x,y,80,80)
+    c.fillStyle='hsl(40,12%,'+(78+r()*3)+'%)';c.fillRect(x,y,80,80)
     c.fillStyle='#837e7088';c.fillRect(x,y,80,.8);c.fillRect(x,y,.8,80)
     c.fillStyle='#fffded77';c.fillRect(x+.8,y+.8,79,.7);c.fillRect(x+.8,y+.8,.7,79)
   }
@@ -172,14 +158,18 @@ function terrazzo(c:Ctx,seats:Seat[]){
   }
   // World-space baked contact shadows, the texture's top is the teaching wall.
   c.save();c.translate(600,800);c.scale(100,100)
-  for(const {x,z} of seats){
-    falloff(c,x,z-.46,.97,1.03,.27);falloff(c,x,z,.5,.49,.34)
+  for(const {x,z,deskX,originZ,yaw} of seats){
+    falloff(c,deskX,originZ-.46,1.08,.94,.34);falloff(c,x,z,.56,.50,.38)
     for(const side of [-1,1]){
-      for(const dz of [-.215,.22])falloff(c,x+side*.222,z+dz,.11,.106,.72)
-      for(const dz of [-.79,-.34])falloff(c,x+side*.43,z+dz,.16,.132,.68)
-      falloff(c,x+side*.43,z-.56,.093,.33,.5)
+      for(const dz of [-.219,.219]){
+        const dx=side*.222
+        falloff(c,x+dx*cos(yaw)+dz*sin(yaw),z+dz*cos(yaw)-dx*sin(yaw),.093,.089,.68)
+      }
+      for(const dz of [-.79,-.34])falloff(c,deskX+side*.43,originZ+dz,.11,.103,.59)
+      falloff(c,deskX+side*.43,originZ-.56,.093,.33,.5)
     }
   }
+  falloff(c,-3.31,-6.64,.56,.38,.61)
   falloff(c,-3.31,-5.85,1.69,.89,.72)
   for(const s of [-1,1]){
     falloff(c,5.18*s,-7.18,.68,.55,.8)
@@ -194,96 +184,81 @@ function terrazzo(c:Ctx,seats:Seat[]){
   c.restore()
 }
 
-// A distant tree line and academic blocks sit well behind the window openings.
+// Sky and hazy ridgelines behind a separate three-dimensional facade.
 // Separate tree crowns in front of this backdrop give the window view parallax.
 function outside(c:Ctx){
   const r=seeded(164)
   const sky=c.createLinearGradient(0,0,0,630)
-  sky.addColorStop(0,'#78b8e2');sky.addColorStop(.51,'#d8edf6');sky.addColorStop(1,'#ffebc4')
-  c.fillStyle=sky;c.fillRect(0,0,2560,960)
+  sky.addColorStop(0,'#8bcfff');sky.addColorStop(.44,'#d2eeff');sky.addColorStop(.71,'#fbfff8');sky.addColorStop(1,'#ffe9ba')
+  c.fillStyle=sky;c.fillRect(0,0,2560,960);c.filter='blur(8px)'
   for(let j=0;j<3;j++){
     c.beginPath();c.moveTo(0,960)
     for(let x=0;x<2580;x+=6)c.lineTo(x,412+49*j+sin(x*.012+2*j)*36+sin(x*.03)*10+r()*8)
-    c.lineTo(2580,960);c.fillStyle=['#b6ccca','#96b7b0','#759e88'][j];c.fill()
+    c.lineTo(2580,960);c.fillStyle=['#e6efed','#c5dada','#b7cec7'][j];c.fill()
   }
-  for(let block=0;block<6;block++){
-    const x=block*472-24,y=391+116*r(),w=396
-    c.fillStyle='#d7bc9e';c.fillRect(x,y,w,430)
-    c.fillStyle='#af6454';c.fillRect(x-8,y-10,w+16,17)
-    c.fillStyle='#ffedd4';c.fillRect(x+122,y-29,148,29)
-    c.fillStyle='#9d6b55';c.fillRect(x+116,y-36,160,7)
-    for(let j=0;j<6;j++)for(let i=0;i<9;i++){
-      const u=x+i*44,v=y+9+j*62
-      c.fillStyle='#f1e4ce';c.fillRect(u,v,44,59)
-      c.fillStyle=r()>.42?'#88a7b8':'#537488';c.fillRect(u+7,v+6,29,39)
-      c.fillStyle='#d8d1c1';c.fillRect(u+21,v+6,2,39);c.fillRect(u+7,v+16,29,2)
-      c.fillStyle='#c19375';c.fillRect(u,v,44,4)
-    }
-  }
+  c.filter='none'
   for(let i=0;i<1900;i++){
     const x=r()*2560,y=689+sin(.013*x)*45+r()*320
     dot(c,x,y,r()*34,'hsl('+(78+r()*43)+',26%,'+(32+r()*30)+'%)')
   }
 }
-function crown(c:Ctx){
-  const r=seeded(501)
-  function twig(x:number,y:number,length:number,a:number,depth:number){
-    const u=x+length*sin(a),v=y-length*cos(a)
-    line(c,x,y,u,v,'#514639',max(1,depth**2*.52))
-    if(depth)for(const sign of [-1,1])twig(u,v,length*(.64+.23*r()),a+sign*(.27+r()*.56),depth-1)
-    else for(let i=0;i<80;i++){
-      const t=r()*tau,d=r()**.8*74
-      dot(c,u+cos(t)*d,v+sin(t)*d*.66,2+6*r(),'hsl('+(65+r()*45)+',39%,'+(32+r()*32-sin(t)*12)+'%)')
-    }
-  }
-  twig(347,814,184,.08,6)
-}
-
 // Transparent surfaces and emissive screens stay separate from the shared
 // batches. A chair leg, wall panel and light casing can share one box draw.
-export function createClassroom(){
+export function createClassroom(outdoor?:T.Scene){
   const scene=new T.Scene(),obstacles:Obstacle[]=[],seats:Seat[]=[]
   scene.name='计算机图形学教室'
   scene.background=new T.Color(0xc6e6fa)
-  const rng=seeded(378)
+  const finish=interiorMaterials(scene,false)
+  const foliage=windowTrees(scene,outdoor,false)
+  const rng=seeded(378),scatter=seeded(814)
   for(let j=0;j<5;j++)for(const sign of [1,-1])for(const x of [1.32,2.36,3.56,4.60]){
-    seats.push({x:x*sign,z:-2.36+1.95*j})
+    // Keep the writing surface fixed. The seat, collider, picking centre
+    // and four contact patches move together inside the safe arm reach.
+    const deskX=x*sign,originZ=-2.36+1.95*j,primary=seats.length===36
+    const pull=primary?0:scatter()**1.29*.163-.043
+    const yaw=primary?0:(scatter()-.5)*(.24+2.38*Math.abs(pull))
+    seats.push({x:deskX+(primary?0:(scatter()-.5)*.116),z:originZ+pull,deskX,originZ,yaw})
   }
-  const textures=new Set<T.CanvasTexture>(),geometries=new Set<T.BufferGeometry>()
+  const textures=new Set<T.Texture>(),geometries=new Set<T.BufferGeometry>()
   const materials=new Set<T.Material>(),instances:T.InstancedMesh[]=[]
   function paint(w:number,h:number,draw:Draw){
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
     draw(canvas.getContext('2d')!)
     const map=new T.CanvasTexture(canvas)
-    map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;textures.add(map)
+    map.colorSpace=T.SRGBColorSpace;map.anisotropy=6;textures.add(map)
     return map
   }
   function matte(map?:T.Texture,roughness=.66,metalness=.045){
-    const m=new T.MeshStandardMaterial({map:map??null,roughness,metalness})
+    const m=finish.coat(new T.MeshStandardMaterial({map:map??null,roughness,metalness}))
     materials.add(m);return m
   }
   function unlit(map?:T.Texture){
     const m=new T.MeshBasicMaterial({map:map??null,toneMapped:false})
     materials.add(m);return m
   }
-  const basic=matte(),wood=matte(paint(768,384,oak),.46),shine=matte(undefined,.39,.33)
+  const basic=matte(),wood=finish.wood,shine=matte(undefined,.34,.53)
   const light=unlit(),plaster=0xeae8df,trim=0x536573,steel=0x475660,teal=0x275165,linen=0xfff8ea
-  const unit=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pole=new T.CylinderGeometry(.5,.5,1,10)
-  type Batch={geo:T.BufferGeometry,mat:T.Material,cast:boolean,items:T.Matrix4[],colors:T.Color[]}
+  let partName='水磨石及踢脚线'
+  const unit=mitredStock('铣边压条与钢制件',.013),skin=mitredStock('长型材收边',.0006),plane=new T.PlaneGeometry(),pole=new T.CylinderGeometry(.5,.5,1,10)
+  pole.name='钢管与紧固件'; shine.name='拉丝金属 · 粗糙度 0.34'; basic.name='消光烤漆'; light.name='防眩扩散板'
+  type Batch={geo:T.BufferGeometry,mat:T.Material,cast:boolean,items:T.Matrix4[],colors:T.Color[],parts:string[]}
   const batches=new Map<string,Batch>()
   const transform=new T.Object3D()
+  let chairPose:T.Matrix4|undefined
   function place(geo:T.BufferGeometry,mat:T.Material,color:number,cast=true){
     geometries.add(geo)
     const key=geo.id+'.'+mat.uuid+'.'+cast
-    if(!batches.has(key))batches.set(key,{geo,mat,cast,items:[],colors:[]})
+    if(!batches.has(key))batches.set(key,{geo,mat,cast,items:[],colors:[],parts:[]})
     const batch=batches.get(key)!
     transform.updateMatrix()
-    batch.items.push(transform.matrix.clone());batch.colors.push(new T.Color(color))
+    const pose=transform.matrix.clone()
+    if(chairPose)pose.premultiply(chairPose)
+    batch.items.push(pose);batch.colors.push(new T.Color(color));batch.parts.push(partName)
   }
   function block(x:number,y:number,z:number,w:number,h:number,d:number,color:number,mat:T.Material=basic,
     rx=0,ry=0,rz=0,cast=true,geo:T.BufferGeometry=unit){
     transform.position.set(x,y,z);transform.scale.set(w,h,d)
-    transform.rotation.set(rx,ry,rz,'YXZ');place(geo,mat,color,cast)
+    transform.rotation.set(rx,ry,rz,'YXZ');place(geo===unit&&Math.max(w,h,d)>3.25?skin:geo,mat,color,cast)
   }
   function panel(x:number,y:number,z:number,w:number,h:number,mat:T.Material,ry=0,rx=0,color=0xffffff){
     block(x,y,z,w,h,1,color,mat,rx,ry,0,false,plane)
@@ -297,30 +272,33 @@ export function createClassroom(){
   const solid=(x:number,z:number,w:number,d:number,h:number)=>obstacles.push({x,z,w,d,h})
 
   // Warm afternoon sunlight through the actual openings. A single static
-  // depth map handles window mullions, blades of the curtains and furniture.
-  const sun=new T.DirectionalLight(0xffdb9d,3.6)
+  // depth map handles window mullions, roller shades and furniture.
+  const sun=new T.DirectionalLight(0xffd293,4.35)
   sun.position.set(-18,8.2,6.7);sun.target.position.set(0,0,0)
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
   Object.assign(sun.shadow.camera,{left:-10.3,right:10.3,top:8.5,bottom:-6,near:.6,far:35})
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.bias=-.00013;sun.shadow.normalBias=.011
+  sun.shadow.bias=-.00019;sun.shadow.normalBias=.015
   sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true
-  const diffuse=new T.HemisphereLight(0xfffaf4,0xdacdbd,1.86)
-  const skylight=new T.DirectionalLight(0xc9e6ff,1.05)
+  const diffuse=new T.HemisphereLight(0xc2def4,0xc59b78,1.04)
+  const skylight=new T.DirectionalLight(0xaddaff,1.01)
   skylight.position.set(-8,6,-2)
-  const overhead=new T.DirectionalLight(0xfff7ea,.76)
+  const overhead=new T.DirectionalLight(0xffdcaf,.53)
   overhead.position.set(3,7,5)
+  sun.name='午后直射光';skylight.name='窗侧天空散射';overhead.name='灯槽暖光'
   scene.add(diffuse,sun,sun.target,skylight,overhead)
-  const screenSpill=new T.PointLight(0x8bcfff,3.6,4.5)
+  const screenSpill=new T.PointLight(0x82c9ff,5.1,4.7)
   screenSpill.position.set(0,2,-7.4);scene.add(screenSpill)
 
-  panel(0,0,0,12,16,matte(paint(1200,1600,c=>terrazzo(c,seats)),.53),0,-PI/2)
-  block(0,3.88,0,12.3,.16,16.2,0xf8f6ed)
-  block(0,1.9,-8.09,12.2,3.8,.18,plaster)
-  block(6.09,1.9,0,.18,3.8,16,plaster)
+  const tile=finish.stone(paint(1200,1600,c=>terrazzo(c,seats)))
+  materials.add(tile)
+  panel(0,0,0,12,16,tile,0,-PI/2)
+  block(0,3.88,0,12.3,.16,16.2,0xf8f6ed,finish.plaster)
+  block(0,1.9,-8.09,12.2,3.8,.18,plaster,finish.plaster)
+  block(6.09,1.9,0,.18,3.8,16,plaster,finish.plaster)
   solid(0,-8.09,12.2,.18,3.8);solid(6.09,0,.18,16,3.8);solid(-6.09,0,.18,16,3.8)
   for(const sign of [-1,1]){
-    block(sign*3.57,1.9,8.09,4.86,3.8,.18,plaster)
+    block(sign*3.57,1.9,8.09,4.86,3.8,.18,plaster,finish.plaster)
     solid(sign*3.57,8.09,4.86,.18,3.8)
     block(5.963*sign,.45,0,.074,.90,16,0xb7c9c3)
     block(5.938*sign,.912,0,.118,.049,16,trim)
@@ -329,65 +307,254 @@ export function createClassroom(){
     block(sign*3.57,.071,7.946,4.86,.142,.108,trim)
     block(sign*1.122,1.21,7.99,.104,2.42,.25,trim)
   }
-  block(0,3.10,8.09,2.3,1.4,.18,plaster)
+  block(0,3.10,8.09,2.3,1.4,.18,plaster,finish.plaster)
   block(0,2.41,7.99,2.36,.114,.25,trim)
   block(0,.071,-7.951,12,.142,.098,trim)
+  partName='门套与走廊护栏'
   // A short return and landing let the player see a corridor through the door.
   block(0,-.051,9.6,12,.1,3.2,0xd7d4c4)
-  block(0,1.9,11.19,12,3.8,.16,plaster)
+  block(0,1.9,11.19,12,3.8,.16,plaster,finish.plaster)
   block(0,.47,11.06,12,.94,.12,0x668780)
-  block(0,3.82,9.6,12,.11,3.2,plaster)
+  block(0,3.82,9.6,12,.11,3.2,plaster,finish.plaster)
   const exit=unlit(paint(512,140,c=>{
     c.fillStyle='#137052';c.fillRect(0,0,512,140);c.textAlign='center'
     label(c,'←  安全出口  EXIT',256,92,54,'white',700)
   }))
   block(0,2.72,7.915,.90,.26,.13,trim);panel(0,2.72,7.847,.87,.238,exit,PI)
 
-  // Four bays of sliding aluminium windows and folded fabric drapes.
-  block(-6.09,.472,0,.18,.944,16,plaster)
-  block(-6.09,3.586,0,.18,.428,16,plaster)
-  const cloth=matte(undefined,.95),curtain=new T.PlaneGeometry(.72,2.77,40,10)
-  const cp=curtain.attributes.position
-  for(let i=0;i<cp.count;i++){
-    const u=cp.getX(i),v=cp.getY(i),a=u*52+.7*sin(v*1.9+u)
-    cp.setXYZ(i,u*(1-.19*Math.exp(-((v+.35)**2)*4)),v+.014*cos(a),.058*sin(a)+.05*cos(v*2.6))
+  partName='推拉窗导轨与窗洞'
+  // Four aluminium windows, each with a pair of independent roller shades.
+  block(-6.09,.472,0,.18,.944,16,plaster,finish.plaster)
+  block(-6.09,3.586,0,.18,.428,16,plaster,finish.plaster)
+  // Tensioned sunscreen cloth. Work in physical metres so the woven yarns,
+  // heat-sealed selvedge and hem keep their size on different drop lengths.
+  const sunscreen=new T.MeshStandardMaterial({
+    map:finish.fabric.map,normalMap:finish.fabric.normalMap,normalScale:new T.Vector2(.21,.21),
+    roughness:.86,metalness:0,transparent:true,opacity:.86,depthWrite:false
+  })
+  materials.add(sunscreen)
+  sunscreen.shadowSide=T.DoubleSide
+  sunscreen.name='日光卷帘 · 透光经纬纱与双层热合边'
+  sunscreen.customProgramCacheKey=()=>'classroom-sunscreen-1'
+  sunscreen.onBeforeCompile=shader=>{
+    const vary='varying vec4 screenEdge;\n'
+    shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec2 clothSize=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+      screenEdge=vec4(uv*clothSize,(1.-uv)*clothSize);
+      vMapUv=screenEdge.xy*3.72;
+      vNormalMapUv=vMapUv;
+    `)
+    shader.fragmentShader=vary+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float across=screenEdge.x-.828;
+      float depthBelowRoll=screenEdge.w;
+      float sideDistance=min(screenEdge.x,screenEdge.z);
+      float doubleLayer=1.-smoothstep(.003,.011,min(sideDistance,screenEdge.y*.35));
+      float reveal=1.-.44*exp(-depthBelowRoll*29.)-.16*exp(-screenEdge.y*76.);
+      // Soft diffusion of the upper transom and centre stile through
+      // the textile, projected using the directional light and recess depth.
+      float post=1.-smoothstep(.008,.069,abs(across-.059));
+      float transom=1.-smoothstep(.011,.083,abs(depthBelowRoll-.595));
+      float litArea=1.-.13*max(post,transom);
+      vec3 daylight=diffuseColor.rgb*vec3(1.35,1.40,1.44)*litArea;
+      outgoingLight=mix(outgoingLight,daylight,.58)*reveal*(1.-.12*doubleLayer);
+      diffuseColor.a=min(1.,.865+.127*doubleLayer+.12*(1.-reveal));
+      #include <opaque_fragment>
+    `)
   }
-  curtain.computeVertexNormals();cloth.side=T.DoubleSide
+  // Self-occlusion on the painted reveal. It follows the junctions at
+  // the actual jambs, sill and track instead of adding coplanar decals.
+  const reveal=matte(finish.plaster.map??undefined,.89,0)
+  reveal.name='窗洞灰泥 · 窗框、台板与顶轨接触遮蔽'
+  reveal.normalMap=finish.plaster.normalMap
+  reveal.normalScale.set(.082,.082)
+  reveal.color.copy(finish.plaster.color)
+  const coatReveal=reveal.onBeforeCompile
+  reveal.customProgramCacheKey=()=>'classroom-reveal-1'
+  reveal.onBeforeCompile=(shader,r)=>{
+    coatReveal.call(reveal,shader,r)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 jambPoint=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+      float jambZ=abs(mod(jambPoint.z+2.,4.)-2.);
+      float sideShadow=exp(-abs(.267-jambZ)*27.);
+      float ledgeShadow=exp(-abs(jambPoint.y-1.009)*15.);
+      float topShadow=exp(-abs(jambPoint.y-3.41)*10.);
+      outgoingLight*=1.-.39*sideShadow-.29*ledgeShadow-.46*topShadow;
+      #include <opaque_fragment>
+    `)
+  }
+  const roller=new T.CylinderGeometry(.5,.5,1,20)
+  roller.name='卷管 · 织物包覆圆筒'
+  const clutch=turnedPart('离合器压盖、传动轮与挡圈',[
+    [0,-.5],[.39,-.5],[.44,-.43],[.44,-.29],[.353,-.24],
+    [.353,.17],[.5,.19],[.5,.33],[.44,.43],[.31,.49],[0,.49]
+  ],16)
+  const hemBar=new RoundedBoxGeometry(.022,.036,1.654,1,.004)
+  hemBar.name='椭圆包边铝合金配重条'
+  const bead=new T.OctahedronGeometry(.5,0)
+  bead.name='拉链 · 尼龙珠'
+  const bn=bead.attributes.normal,bp=bead.attributes.position
+  for(let j=0;j<bp.count;j++)bn.setXYZ(j,2*bp.getX(j),2*bp.getY(j),2*bp.getZ(j))
+  const drops=[[1.012,.861],[.362,.142],[.649,.247],[.119,.445]]
+  function rollerShade(mid:number,side:number,drop:number){
+    const z=mid+side*.849,top=3.338,x=-5.777
+    const radius=sqrt(.031**2+(2.32-drop)*.00055/PI)
+    const fabricX=x+radius,bottom=top-drop,controlZ=mid+side*1.703
+    partName='卷管、支架和传动侧盖'
+    block(x,top,z,2*radius,1.656,2*radius,0xd1cec0,basic,PI/2,0,0,true,roller)
+    for(const end of [-1,1]){
+      const axisZ=z+end*.84
+      block(x,3.376,axisZ,.097,.115,.018,0xd2d3cd,shine)
+      rod([x,top,axisZ-.016],[x,top,axisZ+.016],.029,steel,shine,false)
+      rod([x+.041,3.384,axisZ],[x+.054,3.384,axisZ],.012,0x58636b,shine,false)
+    }
+    block(x,top,controlZ,.082,.036,.082,0xf1eede,basic,side*PI/2,0,0,false,clutch)
+    partName='日光卷帘与下摆配重'
+    block(fabricX,top-drop*.5,z,1.656,drop,1,0xdad7c8,sunscreen,0,PI/2,0,true,plane)
+    block(fabricX,bottom-.012,z,1,1,1,0xd5d6cf,shine,0,0,0,true,hemBar)
+    block(fabricX+.011,bottom-.002,z,.003,.005,1.646,0x8c918e,basic,0,0,0,false)
+    for(const end of [-1,1])block(fabricX,bottom-.012,z+end*.827,.024,.037,.011,0x737e81)
+    partName='闭环珠链与窗框张紧座'
+    const stop=1.711,diam=.054
+    // Each chain is kept under tension between the clutch and the fixed
+    // return wheel. The beads share a single batch and skip the shadow pass.
+    for(const sign of [-1,1]){
+      const px=x+sign*diam*.5
+      rod([px,stop,controlZ],[px,top,controlZ],.0026,0x948c75,basic,false)
+      for(let j=0;j<121;j++){
+        const y=stop+.012+j*.01335
+        block(px,y,controlZ,.0059,.0062,.0059,0xe4dfcb,basic,0,0,0,false,bead)
+      }
+    }
+    block(-5.899,stop,controlZ,.03,.086,.036,0xafb5b4,shine,0,0,0,false)
+    block(-5.838,stop,controlZ,.133,.027,.016,0x999e9b,shine,0,0,0,false)
+    rod([x,stop,controlZ-.014],[x,stop,controlZ+.014],diam+.011,0xd4d0bc,basic,false)
+    rod([x,stop,controlZ-.019],[x,stop,controlZ+.019],.019,0x646e70,shine,false)
+  }
   for(let i=0;i<=4;i++){
     const z=-8+4*i
-    block(-6.08,2.15,z,.21,2.47,.54,plaster)
-    block(-5.892,2.15,z,.079,2.5,.087,trim)
-    if(i>0&&i<4){
-      block(-5.76,2.125,z,1,1,1,0x74989b,cloth,0,PI/2,0,true,curtain)
-      block(-5.67,1.783,z,.065,.08,.59,0x576f76)
-    }
+    partName='窗间柱 · 灰泥与嵌缝条'
+    block(-6.046,2.15,z,.255,2.47,.54,plaster,reveal)
+    for(const s of [-1,1])block(-5.919,2.165,z+s*.262,.013,2.348,.013,0x5e6665)
     if(i===4)continue
     const mid=z+2
+    for(const side of [-1,1])rollerShade(mid,side,drops[i][side<0?0:1])
+    partName='窗框、锁扣与铝合金吊轨'
     block(-5.936,.966,mid,.414,.095,3.55,0xe0dfd8)
     block(-5.971,2.16,mid-1.69,.12,2.4,.1,trim)
     block(-5.971,2.16,mid+1.69,.12,2.4,.1,trim)
     for(const y of [1.04,2.83,3.34])block(-5.955,y,mid,.132,.058,3.44,0x758289,shine)
     for(const offset of [-.847,0,.847]){
       block(-5.973,2.18,mid+offset,.095,2.31,.048,0x778992,shine)
+      block(-5.926,2.18,mid+offset+.022,.014,2.3,.016,0x28343c)
       block(-5.92,2.18,mid+offset-.021,.012,2.3,.014,0xd4dedf)
     }
-    for(const s of [-1,1])rod([-5.886,1.75,mid+s*.087],[-5.886,1.99,mid+s*.087],.026,steel)
+    for(const s of [-1,1]){
+      const z=mid+s*.062
+      rod([-5.859,1.75,z],[-5.859,1.99,z],.022,steel)
+      for(const y of [1.75,1.99]){
+        if(s===1)block(-5.909,y,mid,.048,.045,.153,0x596769,shine)
+        rod([-5.892,y,z],[-5.857,y,z],.025,steel)
+      }
+    }
     block(-5.81,3.549,mid,.365,.2,4,0xcfd3ca)
-    block(-5.79,3.437,mid,.219,.044,4,0x52636c)
+    block(-5.79,3.437,mid,.219,.044,4,0x777f80)
+    block(-5.706,3.417,mid,.026,.031,3.536,0xd7d8d0,shine)
+    block(-5.789,3.414,mid,.119,.014,3.56,0x404e54)
   }
   solid(-5.893,0,.33,16,.98)
+  // A thin pane contributes a cool, grazing reflection. Window mullions cast
+  // the sun shadows and the pane itself is excluded from the depth pass.
+  const glass=windowGlass(false)
+  materials.add(glass)
+  for(const z of [-6,-2,2,6])panel(-6.055,2.17,z,3.4,2.33,glass,PI/2)
+  partName='校园远景与远处树带'
   const backdrop=unlit(paint(2560,960,outside))
-  panel(-31,2.8,0,112,42,backdrop,PI/2)
-  const tree=unlit(paint(704,816,crown))
-  tree.alphaTest=.52
-  for(let i=0;i<8;i++){
-    const size=6+rng()*4
-    panel(-10-rng()*4,-1.40+rng()*2.1,-19+i*5.4,size*.91,size,tree,PI/2,0,i%2?0xfdf8df:0xb8cfc8)
+  panel(-56,3.64,0,195,73.125,backdrop,PI/2)
+  // Glazing is recessed behind masonry piers and projecting sills. Keep
+  // distant elevations outside the classroom shadow map.
+  const facade=new T.MeshLambertMaterial({emissive:0x60594d})
+  facade.name='远楼 · 水刷石、红砖与日光空气散射'
+  materials.add(facade)
+  facade.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',
+      'outgoingLight=mix(outgoingLight*1.32,vec3(.72,.84,.90),.21);\n#include <opaque_fragment>')
+  }
+  const skyPane=unlit(paint(384,320,c=>{
+    const reflected=c.createLinearGradient(0,0,27,320)
+    reflected.addColorStop(0,'#647d88');reflected.addColorStop(.12,'#a4b7be')
+    reflected.addColorStop(.32,'#c2d4d5');reflected.addColorStop(1,'#879b99')
+    c.fillStyle=reflected;c.fillRect(0,0,384,320)
+    const d=seeded(6821)
+    for(let i=0;i<57;i++){
+      const v=278+32*sin(i*.14)+d()*55
+      dot(c,7*i,v,9+d()*38,'rgba(91,116,107,.125)')
+    }
+    c.fillStyle='#64747c';c.fillRect(0,0,384,12);c.fillRect(0,66,384,5)
+    c.fillStyle='#c1c3b6';c.fillRect(0,71,384,6)
+    for(let i=0;i<=4;i++){
+      c.fillStyle='#65747a';c.fillRect(i*96-4,0,7,320)
+      c.fillStyle='#dce0d8';c.fillRect(i*96-3,1,4,320)
+    }
+  }))
+  const patina=seeded(210)
+  partName='远楼 · 窗洞立柱、退进玻璃、滴水与檐线'
+  for(const [x,z0,n,floors,base] of [[-31,-33,7,3,-5.71],[-27.8,-5,6,3,-6.43],[-34.7,18,6,4,-6.85]]){
+    const bay=3.44,run=n*bay,mid=z0+run*.5,h=3.46
+    const pier=(dx:number,y:number,z:number,w:number,height:number,d:number,c:number)=>
+      block(x+dx,y,z,w,height,d,c,facade,0,0,0,false)
+    pier(-1.8,base+floors*h*.5,mid,2.55,floors*h,run,0x535453)
+    for(let level=0;level<floors;level++){
+      const y=base+level*h
+      pier(-.25,y+.446,mid,.73,.892,run,0xc78765)
+      pier(-.24,y+3.312,mid,.746,.293,run,0xd6c5af)
+      pier(-.186,y+.881,mid,.842,.115,run+.081,0xf6f1de)
+      pier(-.223,y+3.202,mid,.891,.087,run+.08,0xe9e0cb)
+      for(let i=0;i<=n;i++){
+        const z=z0+i*bay
+        pier(-.19,y+2.05,z,.694,2.236,.61,0xead5b9)
+        if(i===n)continue
+        panel(x-.444,y+2.05,z+bay*.5,2.845,2.257,skyPane,PI/2,0,
+          [0xe0e8ef,0xe9efea,0xc6d5df,0xe7e2d8,0xb0c0c9][Math.floor(patina()*5)])
+        pier(-.407,y+2.018,z+bay*.5,.126,2.138,.053,0xd5d7c9)
+        pier(-.218,y+3.1,z+bay*.5,.374,.103,2.839,0x74614e)
+      }
+    }
+    const roof=base+floors*h
+    pier(-.095,roof+.047,mid,1.13,.197,run+.6,0xe7d7c4)
+    pier(-.33,roof+.379,mid,.427,.502,run+.23,0xc79578)
+    pier(-.31,roof+.633,mid,.496,.072,run+.36,0xe4d2b8)
+    const u=z0+run*.32
+    pier(-2.65,roof+.633,u,2.9,1.26,3.4,0xe4d4bd)
+    pier(-2.65,roof+1.278,u,3.17,.096,3.78,0xac8168)
+  }
+  partName='远处林带与行道树'
+  const distant=new T.TextureLoader().load(textureURL('forest'))
+  distant.colorSpace=T.SRGBColorSpace;distant.anisotropy=4;textures.add(distant)
+  const tree=unlit(distant)
+  tree.onBeforeCompile=s=>{
+    // Integrate the far belt through a layer of air. Alpha-to-coverage
+    // alone leaves dark high-contrast silhouettes at the skyline.
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',
+      'outgoingLight=mix(outgoingLight,vec3(.51,.67,.71),.31);\n#include <opaque_fragment>')
+  }
+  tree.alphaTest=.38;tree.alphaToCoverage=true
+  const distantPlanes=[0,1].map(side=>{
+    const g=new T.PlaneGeometry(),uv=g.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setX(i,(uv.getX(i)+side)*.5)
+    return g
+  })
+  for(let i=0;i<13;i++){
+    const size=(6.8+rng()*4.2)*(foliage.count?.64:1)
+    const distance=foliage.count?20.7:11.4
+    block(-distance-rng()*3,(foliage.count?-1.23:.25)+rng()*1.44,-31+i*5.1,
+      size*.94,size,1,i%2?0xfdf8eb:0xc9dee2,tree,0,PI/2,0,false,distantPlanes[i%2])
   }
 
+  partName='吊杆、灯槽与回风格栅'
   // Recessed acoustic ceiling, suspended LED bars, air returns and projector.
   for(let i=-9;i<=9;i++)block(i*.6,3.787,0,.014,.017,16,0xc0c4c2,basic,0,0,0,false)
-  for(let i=-6;i<=6;i++)block(0,3.787,i*1.2,12,.017,.015,0xc0c4c2,basic,0,0,0,false)
+  for(let i=-6;i<=6;i++)block(0,3.785,i*1.2,12,.017,.015,0xc0c4c2,basic,0,0,0,false)
   for(const x of [-3.6,0,3.6])for(const z of [-5.4,-1.8,1.8,5.4]){
     for(const s of [-1,1]){
       rod([x+s*.59,3.519,z],[x+s*.59,3.79,z],.016,trim,shine,false)
@@ -400,6 +567,7 @@ export function createClassroom(){
     block(x,3.751,z,.568,.06,.55,0xf4f4ec)
     for(let k=0;k<4;k++)block(x,3.725-k*.007,z,.52-k*.098,.012,.50-k*.096,k%2?0xe1e1da:0x879698)
   }
+  partName='投影仪镜头与吊架'
   rod([0,3.34,-3.78],[0,3.8,-3.78],.053,steel)
   block(0,3.26,-3.78,.49,.16,.351,0xe0e3de)
   block(0,3.264,-3.601,.28,.096,.011,0x334347)
@@ -407,6 +575,7 @@ export function createClassroom(){
   rod([.13,3.256,-3.95],[.13,3.256,-3.996],.119,0x1e343e)
   rod([.13,3.256,-3.996],[.13,3.256,-4],.081,0xcef3ff,light)
 
+  partName='黑板滑轨与粉笔托'
   // Real chalk runners frame a bright, colour-stable central screen.
   const board=matte(paint(4096,1024,blackboard),.91)
   block(0,2.09,-7.939,10.24,2.59,.12,steel)
@@ -426,6 +595,7 @@ export function createClassroom(){
   const slide=paint(1792,1008,c=>lecture(c,0))
   panel(0,2.26,-7.738,4.76,2.6775,unlit(slide))
   solid(0,-7.821,10.23,.36,3.62)
+  partName='吸声格栅与分频扬声器'
   // Front wall speakers and timber acoustic slats.
   for(const sign of [-1,1]){
     for(let i=0;i<6;i++)block(sign*(5.215+i*.131),1.9,-7.94,.079,3.79,.091,0xad977e,wood)
@@ -435,13 +605,21 @@ export function createClassroom(){
       rod([sign*5.5,3.01+dy,-7.63],[sign*5.5,3.01+dy,-7.622],dy>0?.039:.082,0x4b555d)
     }
   }
+  partName='讲台踢脚、格栅与包边'
   // Lectern with an inset monitor, microphone, touch console and nameplate.
   solid(-3.31,-5.85,1.7,.805,1.3)
   block(-3.31,.058,-5.85,1.52,.724*.16,.707,steel)
   block(-3.31,.51,-5.85,1.454,.871,.622,0xb18b69,wood)
   block(-3.31,.49,-5.524,1.146,.752,.036,teal)
   for(const x of [-3.96,-2.66])for(let i=-1;i<=1;i++)block(x+i*.05,.52,-5.513,.02,.813,.033,0xf5e3c5,wood)
-  block(-3.31,.957,-5.85,1.692,.062,.802,0xecd1b4,wood)
+  const rim=new RoundedBoxGeometry(1.692,.062,.802,2,.01);rim.name='圆角封边讲台'
+  block(-3.31,.957,-5.85,1,1,1,0xecd1b4,wood,0,0,0,true,rim)
+  block(-3.31,.925,-5.85,1.61,.01,.728,0xa8824a,shine)
+  for(const x of [-3.8,-2.82])for(const y of [.278,.768])
+    rod([x,y,-5.515],[x,y,-5.5],.022,0xbaa37b)
+  for(let i=-1;i<=1;i++)block(-3.31,.29+i*.036,-5.505,.62,.017,.008,0x18242b)
+  rod([-2.69,.987,-5.833],[-2.69,1.011,-5.833],.1,0x28303d)
+  rod([-2.69,1.011,-5.833],[-2.69,1.019,-5.833],.052,0x969e9f)
   block(-3.31,.903,-5.85,1.589,.04,.708,0x3b4a4d)
   const nameplate=matte(paint(768,200,c=>{
     c.fillStyle='#e5ddc7';c.fillRect(0,0,768,200);c.textAlign='center'
@@ -449,6 +627,7 @@ export function createClassroom(){
     label(c,'GONGQING COLLEGE OF NANCHANG UNIVERSITY',384,154,24,'#24465d',550)
   }))
   panel(-3.31,.586,-5.504,.975,.254,nameplate)
+  partName='话筒、键盘与显示器'
   block(-3.47,1,-5.73,.356,.024,.211,steel)
   rod([-3.47,1,-5.729],[-3.47,1.206,-5.765],.052,trim)
   block(-3.47,1.207,-5.785,.491,.294,.038,0x31424a,basic,-.21)
@@ -463,9 +642,63 @@ export function createClassroom(){
   // The clear knee area runs from the chair all the way to the front rail.
   const top=new RoundedBoxGeometry(.986,.04,.56,1,.012)
   const pad=new RoundedBoxGeometry(.47,.059,.445,1,.026)
-  const back=new RoundedBoxGeometry(.476,.294,.033,1,.016)
-  const shell=matte(undefined,.514,.028)
-  const print=matte(paint(384,256,c=>{
+  top.name='护臂圆角台面';pad.name='注塑座垫'
+  const outline=new T.Shape()
+  outline.moveTo(-.19,-.143).lineTo(.19,-.143).quadraticCurveTo(.224,-.143,.226,-.1)
+  outline.lineTo(.234,.082).quadraticCurveTo(.234,.143,.176,.143)
+  outline.lineTo(-.176,.143).quadraticCurveTo(-.234,.143,-.234,.082)
+  outline.lineTo(-.226,-.1).quadraticCurveTo(-.224,-.143,-.19,-.143)
+  const grip=new T.Path()
+  grip.moveTo(-.092,.061).lineTo(.092,.061)
+  grip.absarc(.092,.081,.02,-PI/2,PI/2,false).lineTo(-.092,.101)
+  grip.absarc(-.092,.081,.02,PI/2,PI*1.5,false)
+  outline.holes.push(grip)
+  const back=new T.ExtrudeGeometry(outline,{depth:.024,bevelSize:.004,bevelThickness:.004,bevelSegments:2,curveSegments:4})
+  back.translate(0,0,-.012)
+  const pos=back.attributes.position,normal=back.attributes.normal
+  const bent=new T.Vector3()
+  // The extruder emits unindexed cap triangles around the handhold. Splitting
+  // their normals after bending made every back reflect a diagonal triangle.
+  // Transform the original normals by the inverse-transpose of the bend.
+  for(let i=0;i<pos.count;i++){
+    const u=pos.getX(i)/.186
+    pos.setZ(i,pos.getZ(i)+.015*(1-u*u))
+    bent.fromBufferAttribute(normal,i)
+    bent.x+=.03*u/.186*bent.z
+    bent.normalize()
+    normal.setXYZ(i,bent.x,bent.y,bent.z)
+  }
+  back.name='弧形靠背与贯穿式提手'
+  // Map mould wear in chair-local metres. Reuse a single scuff field,
+  // with an independent offset and polish level for each injection moulding.
+  const scuffs=paint(512,512,c=>{
+    const rand=seeded(683)
+    c.fillStyle='#aaaaaa';c.fillRect(0,0,512,512)
+    for(let i=0;i<340;i++){
+      const x=rand()*512,y=rand()*512
+      const faded=i%3===0
+      line(c,x,y,x+rand()**3*63,y+rand()*12-6,faded?'#fffc':'#5556',.8+rand())
+    }
+  })
+  scuffs.wrapS=scuffs.wrapT=T.RepeatWrapping
+  scuffs.colorSpace=T.NoColorSpace
+  const shell=finish.coat(new T.MeshStandardMaterial({roughnessMap:scuffs,roughness:.83,metalness:0}),'polymer')
+  shell.name='注塑椅壳 · 提手抛光与细划痕'
+  materials.add(shell)
+  // The page block meets both covers, with a low saddle at the binding
+  // and a raised fore-edge on the turned page. Scale only the lift per book.
+  const notebook=new T.PlaneGeometry(.321,.22,24,6)
+  notebook.name='讲义 · 书脊折沟与翘角'
+  const sheet=notebook.attributes.position
+  for(let i=0;i<sheet.count;i++){
+    const u=sheet.getX(i)/.1605,v=sheet.getY(i)/.11
+    const swell=sin(PI*Math.sqrt(Math.abs(u)))**2
+    const curl=max(0,1-(1-u)*3-(1+v)*.64)**2
+    sheet.setZ(i,.014*swell*(1+.17*v)+.024*curl)
+  }
+  notebook.computeVertexNormals()
+  const print=matte(paint(768,512,c=>{
+    c.save();c.translate(0,256)
     c.fillStyle='#f7f4e7';c.fillRect(0,0,384,256)
     for(let j=0;j<11;j++)for(let i=0;i<2;i++)line(c,13+i*192,38+j*19,174+i*192,38+j*19,'#b5c4cc',1)
     line(c,192,0,192,256,'#b7ae9a',4)
@@ -475,22 +708,75 @@ export function createClassroom(){
       const x=211+i*7,y=46+j*19
       line(c,x,y+2*sin(i*3),x+7,y+1+sin(i*4)*3,'#586c80',1.4)
     }
+    c.restore()
+    for(let i=1;i<4;i++){
+      c.save();c.translate(i%2*384,i===1?256:0)
+      c.fillStyle=['','#f3ede2','#fbfbf9','#d8e5df'][i]
+      c.fillRect(0,0,384,256)
+      const dye=['','#a44832','#285083','#276159'][i]
+      if(i!==2){
+        c.fillStyle=dye;c.fillRect(0,0,192,i===3?256:98)
+        label(c,i===1?'光照与明暗':'图形学实验',14,43,25,'#faf3db',600)
+        label(c,i===1?'LIGHTING':'LAB   03',14,72,17,'#fbdfac')
+      }else{
+        label(c,'习题与思考',18,32,21,dye,600)
+        for(let t=0;t<9;t++)line(c,16,56+21*t,174,56+21*t,'#8e9aa2',1)
+      }
+      if(i===1)for(let j=0;j<5;j++)line(c,14,126+j*21,158+j%2*15,126+j*21,'#997f68',4)
+      if(i===3)for(let j=0;j<4;j++)dot(c,36+j*37,159,15,['#e5e6cc','#daa764','#dc774b','#82868d'][j])
+      c.fillStyle=i===2?'#e7dca1':'#c1d0d4';c.fillRect(206,16,164,96)
+      dot(c,288,64,34,dye)
+      line(c,288,64,336,28,'white',3)
+      for(let j=0;j<8;j++)line(c,209,131+14*j,313+(j*43)%53,131+14*j,'#637481',3)
+      line(c,192,0,192,256,'#8d7d7233',7)
+      c.restore()
+    }
   }))
-  for(const {x,z} of seats){
-    const deskZ=z-.55
-    solid(x,deskZ,.986,.56,.745);solid(x,z,.495,.515,.882)
-    const tint=[0xfff6ef,0xeee9df,0xfffeef,0xf8f2e3][Math.floor(rng()*4)]
+  // Select an atlas quadrant from the physical page width. All four
+  // formats remain in the same instanced batch and use the same UV seams.
+  const originalPrint=print.onBeforeCompile.bind(print)
+  print.customProgramCacheKey=()=>'study-notes-atlas'
+  print.onBeforeCompile=(shader,renderer)=>{
+    originalPrint(shader,renderer)
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      float sheetIndex=floor((length(instanceMatrix[0].xyz)-.76)*10.+.5);
+      vMapUv=(.988*vMapUv+.006+vec2(mod(sheetIndex,2.),floor(sheetIndex*.5)))*.5;
+    `)
+  }
+  let notes=0
+  for(const seat of seats){
+    const {deskX:x,originZ:z,yaw}=seat,deskZ=z-.55
+    solid(x,deskZ,.986,.56,.745)
+    solid(seat.x,seat.z+.022,.503+.47*Math.abs(sin(yaw)),.539+.425*Math.abs(sin(yaw)),.882)
+    const tint=[0xfff6ef,0xe1d6c7,0xfffae6,0xf3dfc9][Math.floor(rng()*4)]
+    partName="课桌封边与前挡板"
     block(x,.725,deskZ,1,1,1,tint,wood,0,0,0,true,top)
-    block(x,.695,deskZ,.966,.023,.526,0x946b45,wood)
+    const apron=[0xa9794c,0x91694b,0xad815d,0xb88e62][Math.floor(scatter()*4)]
+    block(x,.695,deskZ,.966,.023,.526,apron,wood)
     block(x,.563,deskZ-.228,.851,.211,.024,0x93a5a8)
     block(x,.676,deskZ-.196,.891,.052,.054,trim)
+    partName='焊接置物架与支承横梁'
+    for(const edge of [-.201,-.056])rod([x-.43,.531,deskZ+edge],[x+.43,.531,deskZ+edge],.013,steel)
+    for(let i=-3;i<=3;i++)rod([x+i*.109,.539,deskZ-.204],[x+i*.109,.539,deskZ-.052],.008,steel,shine,false)
     for(const side of [-1,1]){
       const dx=x+side*.43
+      rod([dx,.524,deskZ-.2],[dx,.633,deskZ-.2],.016,steel)
+      rod([dx,.524,deskZ-.056],[dx,.633,deskZ-.056],.016,steel)
+      partName='桌椅承重架与防滑脚套'
       block(dx,.354,deskZ,.048,.62,.082,trim,shine)
       block(dx,.647,deskZ,.045,.062,.477,0x667986,shine)
       block(dx,.042,deskZ,.056,.042,.451,0x536775,shine)
       for(const dir of [-1,1]){
         block(dx,.028,deskZ+dir*.218,.061,.056,.072,0x233341)
+      }
+      block(x+side*.38,.615,deskZ-.223,.015,.042,.036,steel,shine)
+    }
+    chairPose=new T.Matrix4().makeTranslation(seat.x,0,seat.z)
+      .multiply(new T.Matrix4().makeRotationY(yaw))
+      .multiply(new T.Matrix4().makeTranslation(-x,0,-z))
+    for(const side of [-1,1]){
+      for(const dir of [-1,1]){
         const foot:Point=[x+side*.222,.026,z+dir*.219]
         rod(foot,[x+side*.18,.416,z+dir*.148],.025,steel)
         rod([foot[0],0,foot[2]],[foot[0],.039,foot[2]],.033,0x182933,basic)
@@ -498,26 +784,43 @@ export function createClassroom(){
       rod([x+side*.18,.37,z+.142],[x+side*.187,.765,z+.271],.027,steel)
       rod([x+side*.19,.39,z-.172],[x+side*.19,.39,z+.172],.028,steel)
     }
-    block(x,.414,z,.427,.033,.403,0x263b49)
+    partName="注塑座椅与沉头紧固件"
+    block(x,.408,z,.419,.027,.393,0x263b49)
     block(x,.4305,z,1,1,1,0x34576b,shell,0,0,0,true,pad)
-    block(x,.704,z+.254,1,1,1,0x42677a,shell,.137,0,0,true,back)
-    block(x,.806,z+.286,.322,.014,.012,0x73919b)
+    const seatTint=[0x42677a,0x557d8c,0x3e5c6d,0x456571][Math.floor(scatter()*4)]
+    block(x,.704,z+.254,1,1,1,seatTint,shell,.137,0,0,true,back)
+    for(const side of [-1,1]){
+      rod([x+side*.185,.721,z+.283],[x+side*.185,.721,z+.288],.011,0x405969)
+    }
     for(const side of [-1,1])rod([x+side*.185,.721,z+.272],[x+side*.185,.721,z+.284],.025,0x9caab0)
+    chairPose=undefined
     // Reserve 25 cm along the student's edge for the seated forearms.
-    const p=rng(),booksZ=deskZ-.135
+    partName="讲义、课本与签字笔"
+    const p=rng(),booksZ=deskZ-.124-.015*p
     if(p<.29){
-      const dx=x+(rng()-.5)*.31,angle=.3*(rng()-.5)
-      block(dx,.7505,booksZ,.328,.011,.226,0x385569,basic,0,angle)
-      panel(dx,.757,booksZ,.321,.22,print,angle,-PI/2)
-      rod([dx+.185,.752,booksZ-.105],[dx+.212,.752,booksZ+.078],.012,0x225584)
+      const dx=x+(rng()-.5)*.3,angle=.44*(rng()-.5)
+      const kind=(++notes)%4,w=.76+kind*.1,d=[.86,.97,.84,.94][kind]
+      block(dx,.7465,booksZ,.328*w,.003,.226*d,p<.10?0x99553d:p<.19?0x293831:0x385569,basic,0,angle)
+      block(dx,.7525,booksZ,.321*w,.009,.22*d,0xe9dcc1,basic,0,angle)
+      block(dx,.7574,booksZ,w,d,.56+p*2.72,0xffffff,print,-PI/2,angle,0,true,notebook)
+      if(p<.205){
+        const offset=(p<.1?-1:1)*.254,turn=.54*sin(z*5+x*.75)
+        const pen=(s:number):Point=>[dx+offset+s*sin(turn),.752,booksZ+s*cos(turn)]
+        rod(pen(-.094),pen(-.055),.015,0xb1b8b5)
+        rod(pen(.078),pen(.091),.007,0x303e41)
+        rod(pen(-.055),pen(.078),.012,p<.061?0x872f21:0x213849)
+      }
     }else if(p<.47){
       const dx=x+.234
       block(dx,.757,booksZ,.174,.024,.244,0xe8ddc7)
       block(dx,.771,booksZ,.183,.005,.249,rng()<.5?0x926150:0x2a5768)
+      block(dx+.009,.774,booksZ-.045,.088,.001,.016,0xe0cc95)
+      block(dx+.009,.774,booksZ-.025,.061,.001,.006,0xe0cc95)
       block(dx-.078,.775,booksZ,.009,.004,.246,0xecce90)
     }
   }
 
+  partName='展板压框与吸声条'
   // A small teaching gallery runs along the right-hand wall, between
   // acoustic fins. Each poster illustrates a different rendering concept.
   const gallery=matte(paint(1536,672,c=>{
@@ -549,35 +852,39 @@ export function createClassroom(){
     for(let k=0;k<uv.count;k++)uv.setX(k,(i+uv.getX(k))/3)
     block(5.85,2.192,z,1,1,1,0xffffff,gallery,0,-PI/2,0,false,geo)
   }
+  const pot=turnedPart('陶盆卷口与圈足',[[0,0],[.166,0],[.166,.022],[.16,.031],[.175,.046],[.219,.403],[.232,.409],[.236,.458],[.235,.48],[.229,.487],[.209,.487],[.207,.454],[0,.454]],24)
+  partName='釉陶盆与阔叶植栽'
   for(const sign of [-1,1]){
     const x=5.18*sign,z=-7.18
     solid(x,z,.67,.67,1.44)
-    rod([x,0,z],[x,.466,z],.424,0xd1c2ac,basic)
-    rod([x,.403,z],[x,.487,z],.468,0xe3d3bf,basic)
-    rod([x,.479,z],[x,.491,z],.423,0x524233,basic)
-    for(let j=0;j<27;j++){
+    block(x,0,z,1,1,1,0xd1c2ac,basic,0,0,0,true,pot)
+    rod([x,.456,z],[x,.483,z],.42,0x524233,basic)
+    for(let j=0;j<21;j++){
       const a=j*2.399,growth=.4+.66*rng(),span=.14+.21*rng()
       const dx=sin(a)*span,dz=cos(a)*span
       rod([x,.49,z],[x+dx,.43+growth,z+dz],.009,0x3c6234,basic)
       for(let k=0;k<3;k++){
         const t=.46+.24*k,y=.49+(growth-.06)*t
-        block(x+dx*t+sin(a)*.055,y,z+dz*t+cos(a)*.055,.096,.013,.255,
-          [0x426c3f,0x63924f,0x82a54f][k],basic,-.43+.34*rng(),a+.72*sin(j+k),.19)
+        const lean=.76+.48*rng(),l=.266+.079*rng(),yaw=a+.75*sin(j+k)
+        block(x+dx*t+sin(yaw)*sin(lean)*l*.5,y+cos(lean)*l*.5,z+dz*t+cos(yaw)*sin(lean)*l*.5,
+          .089,l,.30,[0x326643,0x628137,0x47834b][k],finish.leaf,lean,yaw,.18,true,finish.blade)
       }
     }
   }
   // One InstancedMesh per geometry/material pair. There is no frame-by-frame
   // geometry allocation. Only the slide bitmap changes during the lecture.
-  for(const {geo,mat,cast,items,colors} of batches.values()){
+  for(const {geo,mat,cast,items,colors,parts} of batches.values()){
     const mesh=new T.InstancedMesh(geo,mat,items.length)
-    mesh.name='教室 · '+(mat===wood?'木作':mat===shine?'五金':mat===light?'照明':mat===shell?'座椅':'陈设')
+    tagBatch(mesh,'教室',parts)
     for(let i=0;i<items.length;i++){mesh.setMatrixAt(i,items[i]);mesh.setColorAt(i,colors[i])}
     mesh.castShadow=cast;mesh.receiveShadow=mat instanceof T.MeshStandardMaterial
+    if(mat===sunscreen)mesh.renderOrder=2 // inside the reflective glazing
     instances.push(mesh);scene.add(mesh)
   }
   batches.clear()
   let page=0
-  function update(_t:number,index:number){
+  function update(t:number,index:number){
+    foliage.update(t)
     const next=max(0,min(2,Math.floor(index)))
     if(next===page)return
     page=next
@@ -586,10 +893,10 @@ export function createClassroom(){
   }
   function dispose(){
     for(const mesh of instances)mesh.dispose()
-    for(const g of geometries)g.dispose()
+    for(const g of geometries)if(g!==finish.blade)g.dispose()
     for(const m of materials)m.dispose()
     for(const tex of textures)tex.dispose()
-    sun.shadow.dispose();scene.clear()
+    foliage.dispose();finish.dispose();sun.shadow.dispose();scene.clear()
     instances.length=0;geometries.clear();materials.clear();textures.clear()
   }
   return {scene,obstacles,seats,update,dispose}

@@ -1,6 +1,6 @@
 import {CampusLife,useActivities} from './CampusLife'
 import type {Room} from './lessons'
-import {Compass,CloudSun,Hand,Keyboard} from 'lucide-react'
+import {Compass,CloudSun,Hand,Keyboard,Snowflake} from 'lucide-react'
 import {Minimap} from './Minimap'
 import {Atmosphere} from './Atmosphere'
 import type {Climate} from './weather'
@@ -34,7 +34,7 @@ export function Scene({active,layer,focus,setLayer}:Props){
   const life=useActivities()
   const {panel,setPanel,toggle,study,seated,travel,interact,context,setNear}=life
   const {room}=study
-  const view:View={mode,labels,holo,paused,layer,active,focus,student,onShown,climate,study,onNear:setNear,onInteract:interact,onActor:()=>toggle('actions')}
+  const view:View={context,mode,labels,holo,paused,layer,active,focus,student,onShown,climate,study,onNear:setNear,onInteract:interact,onActor:()=>toggle('actions')}
   const state=useRef<View>(view)
   state.current=view
   useEffect(()=>{
@@ -88,7 +88,7 @@ export function Scene({active,layer,focus,setLayer}:Props){
     if(!id)return
     setPanel('');actions.current?.teleport(id);focus(undefined)
   }
-  const toggler=<button className="mode-toggle" aria-pressed={holo} onClick={()=>setHolo(!holo)} title="切换全息场景 (H)"><ScanLine size={21}/>{holo?'写实场景':'全息场景'}</button>
+  const toggler=<button className="mode-toggle" aria-pressed={holo} onClick={()=>setHolo(!holo)} title="切换全息场景 (H)"><ScanLine size={17}/><span className={roaming?'tool-caption':''}>{holo?'写实场景':'全息场景'}</span></button>
   const dirKeys=[['KeyW',ArrowUp,'前进'],['KeyA',ArrowLeft,'左移'],['KeyS',ArrowDown,'后退'],['KeyD',ArrowRight,'右移'],['KeyE',ArrowUpFromLine,'上升'],['KeyQ',ArrowDownToLine,'下降']] as const
   return <section data-panel={panel} onPointerDown={e=>{if(panel&&panel!=='controls'&&(e.target as Element).matches('.world canvas'))setPanel('')}} onClick={e=>{
     // Pointer controls release focus for walking shortcuts. Keyboard users
@@ -125,34 +125,36 @@ export function Scene({active,layer,focus,setLayer}:Props){
           <button title={labels?'隐藏标注':'显示标注'} aria-pressed={labels} onClick={()=>setLabels(!labels)}><Tags/></button>
           <button title={paused?'播放动效':'暂停动效'} onClick={()=>setPaused(!paused)}>{paused?<Play/>:<Pause/>}</button>
         </div>
-        <div className="enter"><button className="mode-toggle" title="人物漫游 (V)" onClick={()=>changeMode('third')}><Footprints size={21}/>人物漫游</button></div>
-        <div className="holo-control">{toggler}</div>
       </>}
       {layer!=='overview'&&!active&&!failed&&<div className="legend"><i/>{layer==='people'?'人流热力':'用电管网'} <span>{fmt(Math.min(...sites.map(s=>s[layer])))}</span> <b/> {fmt(Math.max(...sites.map(s=>s[layer])))} {layer==='people'?'人':'kWh'}</div>}
-      <nav className="layers" aria-label="场景图层">{layers.map(([id,name,Icon])=><button key={id} aria-pressed={id===layer} onClick={()=>switchLayer(id)}><Icon size={21}/>{name}</button>)}</nav>
+      <div className="scene-rail">
+        {!failed&&<div className="enter"><button className="mode-toggle" title="人物漫游 (V)" onClick={()=>changeMode('third')}><Footprints/>人物漫游</button></div>}
+        <nav className="layers" aria-label="场景图层">{layers.map(([id,name,Icon])=><button key={id} aria-pressed={id===layer} onClick={()=>switchLayer(id)}><Icon/>{name}</button>)}</nav>
+        {!failed&&<div className="holo-control">{toggler}</div>}
+      </div>
     </>}
     <aside className={'tour'+(room?' indoors':'')+(seated?' sitting':'')} hidden={!roaming||failed}>
       <nav className="tourbar" aria-label="漫游工具栏">
-        <button onClick={()=>room?travel(null):changeMode('orbit')}><CornerUpLeft/>{room?'返回校园':'退出漫游'}</button><i/>
-        {modes.filter(([id])=>id!=='fly'||!room&&!seated).map(([id,name,Icon])=><button key={id} aria-pressed={id===mode} onClick={()=>changeMode(id)}><Icon/>{name}</button>)}
+        <button title={room?'返回校园 (Esc)':'退出漫游 (Esc)'} onClick={()=>room?travel(null):changeMode('orbit')}><CornerUpLeft/><span className={room?'':'tool-caption'}>{room?'返回校园':'退出漫游'}</span></button><i/>
+        {modes.filter(([id])=>id!=='fly'||!room&&!seated).map(([id,name,Icon])=><button key={id} className="view-mode" title={name+(id==='fly'?' (F)':' (V)')} aria-pressed={id===mode} onClick={()=>changeMode(id)}><Icon/><span className={id===mode?'':'tool-caption'}>{name}</span></button>)}
         {mode==='third'&&<><i/><div className="characters" role="group" aria-label="漫游角色">
           {(['male','female'] as const).map(id=><button key={id} data-student={id} aria-pressed={id===shown} title="切换角色 (C)" onClick={()=>{actions.current?.retry(id);setStudent(id)}}>
-            <i/>{id==='male'?'男生':'女生'}
+            {id==='male'?'男生':'女生'}
           </button>)}
-          {!seated&&<button title="查看角色正面或返回跟随 (P)" onClick={()=>actions.current?.portrait()}><Eye/><span className="face">看正面</span><span className="follow">跟随</span></button>}
+          {!seated&&<button title="查看角色正面或返回跟随 (P)" onClick={()=>actions.current?.portrait()}><Eye/><span className="tool-caption"><span className="face">看正面</span><span className="follow">跟随</span></span></button>}
           <span role="status" className="avatar-loading">正在载入{student==='male'?'男生':'女生'}模型</span>
           <span role="alert" className="avatar-error">模型载入失败，点角色重试</span>
         </div></>}
-        {mode!=='fly'&&<button data-tool="actions" title="点击人物也可展开" aria-pressed={panel==='actions'} onClick={()=>toggle('actions')}><Hand/>动作</button>}
+        {mode!=='fly'&&<button data-tool="actions" title="人物动作 · 点击人物也可展开" aria-label="人物动作" aria-pressed={panel==='actions'} onClick={()=>toggle('actions')}><Hand/></button>}
         <i/>
-        {!room&&!seated&&mode!=='fly'&&<button data-tool="visit" aria-pressed={panel==='visit'} onClick={()=>toggle('visit')}><Compass/>校园体验</button>}
-        {!room&&<><button data-tool="weather" aria-pressed={panel==='weather'} onClick={()=>toggle('weather')}><CloudSun/>天气</button>{toggler}</>}
+        {!room&&!seated&&mode!=='fly'&&<button data-tool="visit" title="校园体验" aria-label="校园体验" aria-pressed={panel==='visit'} onClick={()=>toggle('visit')}><Compass/></button>}
+        {!room&&<><button data-tool="weather" title="时间和天气" aria-pressed={panel==='weather'} onClick={()=>toggle('weather')}><CloudSun/><span className="tool-caption">天气</span></button>{toggler}</>}
         {!seated&&<button data-tool="controls" title="方向键与操作帮助" aria-label="操作帮助" aria-pressed={panel==='controls'} onClick={()=>toggle('controls')}><Keyboard/></button>}
         <button title={paused?'播放动效':'暂停动效'} aria-label={paused?'播放动效':'暂停动效'} onClick={()=>setPaused(!paused)}>{paused?<Play/>:<Pause/>}</button>
       </nav>
       {roaming&&mode!=='fly'&&<CampusLife life={life} go={go} allowActions={mode==='third'} perform={id=>{actions.current?.perform(id);setPanel('')}}/>}
       <button className="ice-tour" onClick={()=>actions.current?.teleport('ice')} title="冰封时体验模拟滑行，解冻自动返回岸边">
-        <Footprints size={18}/><span>冰面体验</span><span>返回岸边</span>
+        <Snowflake size={18}/><Footprints size={18}/>
       </button>
       <Minimap onVisit={jump}/>
       <div className="guide"><kbd>W A S D</kbd> 移动　 拖动转向　 <kbd>Shift</kbd> 加速　 {mode==='fly'?<><kbd>Q / E</kbd> 降低 / 升高　</>:<><kbd>V</kbd> 切换人称　</>}<kbd>Esc</kbd> 返回</div>

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {BookOpen,BookMarked,Check,ChevronRight,ChevronLeft,Hand,GraduationCap,Armchair,Volume2,Square,X,Trees,CornerUpLeft,HandHeart} from 'lucide-react'
+import {BookOpen,BookMarked,Check,ChevronRight,ChevronLeft,Hand,GraduationCap,Armchair,Volume2,Square,X,Trees,CornerUpLeft,HandHeart,ArrowUpFromLine,DoorOpen} from 'lucide-react'
 import {books,lesson,initialStudy,type Study,type Room} from './lessons'
 import './tour.css'
 
@@ -48,7 +48,7 @@ export function useActivities(){
       setPanel('')
     }
   }
-  const context=seated?'stand':near||(room==='hall'?'seat16':room==='library'?(book<0?'shelf0':'seat0'):'')
+  const context=seated?'stand':near
   const label=seated?'起身':context==='hall'?'进入教室':context==='library'?'进入图书馆':context.startsWith('bench')?'坐下休息':context.startsWith('shelf')?book>=0?'管理借阅':'选书借阅':room==='hall'?'入座听课':book>=0?'坐下阅读':'入座自习'
   return {study,seated,patch,travel,stand,interact,context,label,panel,toggle,setPanel,shelf,setShelf,setNear}
 }
@@ -89,6 +89,8 @@ export function CampusLife({life,go,allowActions,perform}:{life:Activities,go:(i
   const browse=()=>{setShelf(book>=0?book:0);toggle('books')}
   const applaud=()=>{patch({clap:!clap});stop()}
   const chair=()=>interact(context.startsWith('seat')?context:'seat0')
+  const ActionIcon=seated?CornerUpLeft:context.startsWith('shelf')?BookOpen:
+    context==='hall'||context==='library'?DoorOpen:hall?GraduationCap:Armchair
   const leaf=hall?slide:page
   const count=hall?lesson.length:borrowed?.pages.length??0
   const turn=(n:number)=>patch(hall?{slide:n}:{page:n})
@@ -98,11 +100,11 @@ export function CampusLife({life,go,allowActions,perform}:{life:Activities,go:(i
         <button data-go={id} onClick={()=>go(id)} key={id}><Icon/><span>{title}<small>{text}</small></span><ChevronRight/></button>)}
     </div>}
     {panel==='actions'&&<div className={'gestures '+(allowActions?'attached':'')} role="group" aria-label="人物动作">
-      {seated?<><button data-action="stand" onClick={stand}><CornerUpLeft/>起身</button>
-        {!reading&&<button data-action="clap" onClick={applaud}><HandHeart/>{clap?'停止':'鼓掌'}</button>}</>:<>
-        <button data-action="jump" onClick={()=>perform('jump')}><kbd>空格</kbd>跳跃</button>
-        {allowActions&&<button data-action="wave" onClick={()=>perform('wave')}><Hand/>挥手</button>}
-        {context&&<button onClick={()=>interact(context)}><Armchair/>{label}</button>}</>}
+      {seated?<><button data-action="stand" onClick={stand} title="起身" aria-label="起身"><CornerUpLeft/></button>
+        {!reading&&<button data-action="clap" onClick={applaud} title={clap?'停止鼓掌':'鼓掌'} aria-label={clap?'停止鼓掌':'鼓掌'}><HandHeart/></button>}</>:<>
+        <button data-action="jump" title="跳跃（空格）" aria-label="跳跃" onClick={()=>perform('jump')}><ArrowUpFromLine/></button>
+        {allowActions&&<button data-action="wave" title="挥手（G）" aria-label="挥手" onClick={()=>perform('wave')}><Hand/></button>}
+        {context&&<button onClick={()=>interact(context)} title={label} aria-label={label}><ActionIcon/></button>}</>}
     </div>}
     {panel==='books'&&lib?<section className="loan study-card">
       <header><BookMarked/><strong>自助借阅</strong><button aria-label="关闭书架" onClick={stop}><X/></button></header>
@@ -122,14 +124,14 @@ export function CampusLife({life,go,allowActions,perform}:{life:Activities,go:(i
       <footer><button data-back disabled={!leaf} onClick={()=>turn(leaf-1)}><ChevronLeft/>上一页</button>
         <button data-next disabled={leaf===count-1} onClick={()=>turn(leaf+1)}>下一页<ChevronRight/></button></footer>
     </section>:null}
-    {context&&panel!=='books'&&panel!=='actions'&&panel!=='visit'&&<div className="context-bar">
-      {room&&!seated&&<span>{hall?'第一教学楼 · 点击座椅选座':'图书馆 · 点击书架或座椅'}</span>}
-      {!room&&seated&&<span>{study.seat<4?'湖畔长廊':'校园长椅'} · 拖动环顾</span>}
-      <button className="primary" data-interact onClick={()=>interact(context)}><kbd>E</kbd>{label}</button>
-      {lib&&(!context.startsWith('shelf')||seated)&&<button data-books onClick={browse}><BookOpen/>{borrowed?'我的借阅':'挑选书籍'}</button>}
-      {lib&&!seated&&context.startsWith('shelf')&&<button data-chair onClick={chair}><Armchair/>{borrowed?'坐下阅读':'入座自习'}</button>}
-      {!room&&seated&&borrowed&&<button data-outdoor-read onClick={()=>patch({outdoorReading:!reading,clap:false})}><BookOpen/>{reading?'合上书':'打开借来的书'}</button>}
-      {seated&&!reading&&<button data-applaud aria-pressed={clap} onClick={applaud}><HandHeart/>{clap?'停止鼓掌':'鼓掌'}</button>}
+    {context&&!panel&&<div className="context-bar" role="group" data-anchor={context} aria-label={label}>
+      <button className="primary" data-interact aria-label={label+' (E)'} aria-keyshortcuts="E" onClick={()=>interact(context)}>
+        <ActionIcon/><kbd>E</kbd>
+      </button>
+      {lib&&(!context.startsWith('shelf')||seated)&&<button data-books aria-label={borrowed?'我的借阅':'挑选书籍'} onClick={browse}><BookMarked/></button>}
+      {lib&&!seated&&context.startsWith('shelf')&&<button data-chair aria-label={borrowed?'坐下阅读':'入座自习'} onClick={chair}><Armchair/></button>}
+      {!room&&seated&&borrowed&&<button data-outdoor-read aria-label={reading?'合上书':'打开借来的书'} onClick={()=>patch({outdoorReading:!reading,clap:false})}><BookOpen/></button>}
+      {seated&&!reading&&<button data-applaud aria-label={clap?'停止鼓掌':'鼓掌'} aria-pressed={clap} onClick={applaud}><HandHeart/></button>}
     </div>}
   </>
 }

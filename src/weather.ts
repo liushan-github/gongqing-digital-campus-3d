@@ -29,11 +29,11 @@ export function illuminate(scene:T.Scene,sun:T.DirectionalLight,skyLight:T.Hemis
     u.clouds.value=cloud
     u.wind.value=wind
     sun.color.copy(sunColor.set(0xff9457).lerp(cool.set(0xfff1d8),smooth(alt,0,.69))).lerp(cool.set(0x9bbdff),night)
-    sun.intensity=(.14+.33*night+light*(3.15+.79*noon))*(1-.93*cloud)
+    sun.intensity=(.14+.33*night+light*(3.85+.75*noon))*(1-.93*cloud)
     skyLight.color.set(0x7099ed).lerp(cool.set(0xc1dcff),day).lerp(cool.set(0xd8e6fb),cloud*day)
     skyLight.groundColor.set(0x747b86).lerp(cool.set(0xcbb698),day)
-    skyLight.intensity=.32+skyGain*day*(.76+cloud*.88+noon*.09)
-    scene.environmentIntensity=.068+day*(.365-.056*cloud)
+    skyLight.intensity=.32+skyGain*day*(.665+cloud*.965+noon*.095)
+    scene.environmentIntensity=.068+day*(.308-.01*cloud)
     renderer.toneMappingExposure=1.01+night*.16-.06*noon
     fog.set(0x0c1b36).lerp(cool.set(0x8facbe),day).lerp(cool.set(0xffb187),warm*.69)
     fog.lerp(cool.set(weather==='snow'?0xe3eaf1:weather==='rain'?0x728b9d:0xb3c2ca),cloud*day)

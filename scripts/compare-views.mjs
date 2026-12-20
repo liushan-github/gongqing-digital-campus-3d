@@ -1,7 +1,7 @@
 import {execFileSync,spawnSync} from 'node:child_process'
 import sharp from 'sharp'
 import {readFileSync,writeFileSync} from 'node:fs'
-const old='d752c4c5258a3b39d5cd17ddacecebdc0fd50e94'
+const old='fed4dee4856b78008c04fd38fbee5e4075a4e952'
 const scenes=[
   ['路面积水','third','weather-rain','晴天','降雨积水'],
   ['雨转雪','weather-rain','weather-snow','雨中倒影','积雪结冰'],
@@ -11,8 +11,8 @@ const scenes=[
 ]
 // Weather comparisons are also available in a source archive without Git history.
 if(spawnSync('git',['cat-file','-e',old+':qa/overview.png']).status===0){
-  for(const [name,key] of [['飞行','fly'],['漫游','third'],['总览','overview'],['人流','people'],['用电','energy']])
-    scenes.push([name,'old-'+key,key,'上一版','新版实时场景'])
+  for(const [name,key] of [['总览','overview'],['长廊','gallery'],['人物','female-front'],['阅读','reading'],['图书馆','library-room'],['听课','lesson'],['教室','classroom'],['漫游','third']])
+    scenes.unshift([name,'old-'+key,key,'上一版','新版实时场景'])
 }
 const sources={}
 for(const id of new Set(scenes.flatMap(s=>s.slice(1,3)))){

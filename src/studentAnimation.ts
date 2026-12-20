@@ -16,9 +16,10 @@ type Fade={at:number,age:number}
 type Phase={
   name:Gait,position:number,seat?:Seat|null,floorOffset?:number,second?:number,fade?:Fade,move?:number,run?:number,clock?:number,action?:StudentAction,elapsed?:number
   slip?:number,slipSpeed?:number,sideSlip?:number,slipTarget?:number,sideTarget?:number
+  tail?:number,tailSpeed?:number
 }
 
-export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[],k:number){
+export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[],k:number,drape?:T.Vector4){
   // All constraints run in metres in the character's unrotated local frame.
   // Both supplied skeletons use bone +Y along the limb, with different rolls.
   const bones=mesh.skeleton.bones
@@ -112,6 +113,16 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
   let extra:StudentAction|undefined,elapsed=0,altitude=0
   let fade:Fade|undefined,seated:Seat|null=null,floorOffset=0
   let slip=0,slipSpeed=0,sideSlip=0,slipTarget=0,sideTarget=0
+  let tail=0,tailSpeed=0
+  // Closed-form pendulum response, including the residual swing after a stop.
+  // Keep its phase on character switches, independently of the display rate.
+  function followHead(target:number,dt:number){
+    const drag=5.6,frequency=10.8,offset=tail-target
+    const falloff=Math.exp(-drag*dt),c=cos(frequency*dt),s=sin(frequency*dt)/frequency
+    tail=target+falloff*(offset*c+(tailSpeed+drag*offset)*s)
+    tailSpeed=falloff*(tailSpeed*c-(drag*tailSpeed+(drag*drag+frequency*frequency)*offset)*s)
+    return T.MathUtils.clamp(tail,-1.15,1.15)
+  }
   // The direction of the skid is in the character's local X axis (+ left).
   function balance(strength:number,lateral:number){
     if(seated)return
@@ -149,7 +160,7 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     set(l.foot,l.shin,spin(X,l.pitch).multiply(l.foot.bind))
   }
 
-  function sit(kind:Seat){
+  function sit(kind:Seat,dt=0){
     altitude=0
     const reading=kind==='read',rest=kind==='rest',clap=kind==='clap'
     const breath=sin(clock*1.65),scan=sin(clock*1.13)
@@ -169,6 +180,7 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     set(neck,chest,rot(reading?.366:.07,.016*scan).multiply(neck.bind))
     const pitch=reading?.59+.013*breath:.005+.029*sin(clock*.73)
     const yaw=reading?.082*scan:rest?.39*sin(clock*.62)+.048*scan:.08*sin(clock*.62)+.014*scan
+    drape?.set(0,0,0,followHead(.36*yaw,dt))
     set(head,neck,rot(pitch,yaw,.012*sin(clock*.79)).multiply(head.bind))
     const chestPoint=point(chest,middle,point(middle,spine,point(spine,hips,root)))
     for(const {j} of captures)if(j.bone.name.includes('Hand'))j.bone.quaternion.copy(j.local)
@@ -205,7 +217,7 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     }
   }
 
-  function pose(){
+  function pose(dt=0){
     const t=extra==='jump'?elapsed:0
     const takeoff=.24,land=.82,u=T.MathUtils.clamp((t-takeoff)/(land-takeoff),0,1)
     const jump=envelope(t,.177,land+.065,actionSeconds.jump)
@@ -221,6 +233,19 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     const lateral=brace*sideSlip
     const breathe=sin(clock*1.77),phase=position*cycle,travel=move*(1-jump)*(1-.46*brace)
     const drive=travel*run,angle=cos(phase),weight=sin(phase+.18)
+    // Two slower rhythms vary the free limbs without changing step length
+    // or moving the planted foot relative to the ground.
+    const sway=.63*sin(clock*2.03+.54)+.37*sin(clock*3.13-1.28)
+    const strideBias=.61*sin(clock*1.79)+.39*sin(clock*2.59+.81)
+    const lag=phase-.73-.23*run-.13*sway
+    const swing=travel*(.74*sin(lag+.13)+.14*strideBias+.09*sin(phase*2-.76))
+      +.15*(1-move)*sin(clock*.82)+.37*lateral-.23*wave+.15*tuck
+    drape?.set(
+      travel*(sin(lag)+.19*strideBias)+.19*wave+.22*lateral,
+      travel*(cos(2*lag-.42)+.25*sway)+.68*jump*sin(PI*u)-.46*crouch,
+      travel*(cos(lag+.22)+.21*sway)-.28*wave+.14*lateral,
+      followHead(swing,dt)
+    )
     const times=[clock%motions[0].clip.duration,(((position+second)*.5+.353)%1)*motions[1].clip.duration,
       (((position+second)*.5+.192)%1)*motions[2].clip.duration]
     const q=new Q(),q1=new Q(),q2=new Q()
@@ -232,14 +257,20 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
       const retain=finger?.68*openHand:.35-.25*drive
       j.bone.quaternion.copy(j.local).slerp(q,retain)
     }
-    const hipYaw=-angle*(.098+.038*run)*travel
-    const shift=travel*(.026-.014*run)*weight+(1-move)*.012*sin(clock*1.19)
+    // Keep one foot slightly forward. The hips can settle over either leg
+    // without feeding the breathing or weight cycle into either ankle.
+    const stance=(1-move)*(1-brace),bias=k>1.75?1:-1
+    const quiet=stance*(1-jump)*(1-.82*wave)
+    const load=quiet*(.73*sin(clock*.69+1.15*bias)+.18*sin(clock*.35)+.09*bias)
+    const inhale=quiet*(.79*breathe+.21*sin(clock*1.39+.73))
+    const hipYaw=-angle*(.098+.038*run+.018*sway)*travel+.057*load+.025*bias*quiet
+    const shift=travel*(.026-.014*run+.004*strideBias)*weight+.043*load
     const root=hips.position.clone()
     root.x+=shift-.038*lateral
-    root.z-=.096*crouch+.047*drive+.067*brace
+    root.z-=.096*crouch+.047*drive+.067*brace-.012*load*bias
     root.y+=altitude-.007-.003*breathe-.178*crouch-.095*tuck-.089*brace
     root.y-=travel*mix(.022+.024*cos(phase*2-.60),.092+.037*cos(phase*2-1.78),run)
-    set(hips,null,rot(.058*drive+.054*brace,hipYaw,-.033*weight*travel+.045*lateral).multiply(hips.bind))
+    set(hips,null,rot(.058*drive+.054*brace,hipYaw,-.033*weight*travel+.045*lateral+.055*load).multiply(hips.bind))
     for(const l of joints){
       const f=(position+(l.sign<0?.5:0))%1
       const contact=mix(.568,.296,run)
@@ -249,18 +280,26 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
       const end=front-contact*stride
       const reach=f<contact?front-stride*f:
         mix(end,front,smooth(swing,0,1))-stride*(1-contact)*swing*(1-swing)*(1-2*swing)*Math.exp(-swing*(1-swing)*9)
-      const toe=mix(.46,.71,run)*smooth(f,contact*.65,contact)*(1-smooth(swing,.16,.70))
-      const heel=.15*(1-.64*run)*(1-smooth(f,0,.14)+smooth(swing,.71,1))
+      // Roll over the forefoot first, then flex the knee. Peak plantar
+      // flexion follows release, and the toe clears before heel strike.
+      const effort=l.sign*.035+.065*sway+.045*l.sign*strideBias
+      const push=smooth(f,contact*(.665-.17*effort),contact+.032)
+      const toe=mix(.888+effort,.96+.48*effort,run)*push*(1-smooth(swing,.132,.699))
+      const heel=.205*(1-.68*run)*(1-smooth(f,0,.14)+smooth(swing,.71,1))
       l.pitch=(toe-heel)*travel+.34*sin(PI*u)
       const soleIdx=20+l.pitch*40,n=Math.floor(soleIdx)
-      const y=mix(l.sole[n],l.sole[n+1],soleIdx-n)
+      // Some heel vertices also have shin weights. Allow for their extra
+      // descent just before contact, then ease back to the flat tread.
+      const strike=(1-smooth(f,0,.049)+smooth(swing,.85,.975))*travel
+      const heelFlex=(k>1.75?.0023:.00135)*(1+.86*run)
+      const y=mix(l.sole[n],l.sole[n+1],soleIdx-n)+strike*heelFlex+.00018
       const flight=sin(PI*swing)**2
-      const pass=flight*mix(.073,.247+.135*cos(PI*swing),run)*clockScale
+      const pass=flight*mix(.077+.043*cos(PI*swing)+.099*effort,.247+.135*cos(PI*swing),run)*clockScale
       const air=.059*drive*sin(PI*T.MathUtils.clamp(((f%.5)-contact)/max(.01,.5-contact),0,1))**2
       const roll=.107*sin(l.pitch)+(l.pitch>0?.15:-.065)*(1-cos(l.pitch))
-      l.ankle.set(l.foot.position.x*(.91-.20*travel)+l.sign*.056*brace+.022*lateral,
+      l.ankle.set(l.foot.position.x*(.91-.20*travel)+l.sign*(.056*brace+.011*stance)+.022*lateral,
         y+altitude+pass*travel+air+tuck*(l.sign<0?.053:0),
-        l.foot.position.z+travel*reach+roll+(.084*l.sign-.095)*tuck)
+        l.foot.position.z+travel*reach+roll+(.084*l.sign-.095)*tuck+.052*l.sign*bias*stance)
       l.start.copy(l.hip).applyQuaternion(hips.pose)
       // Let the pelvis settle before a knee locks.
       const dx=l.ankle.x-root.x-l.start.x,dz=l.ankle.z-root.z-l.start.z
@@ -271,9 +310,10 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
       legs(l,l.start.add(root),new V(.072*l.sign,0,1))
     }
     // Counter-rotation travels from pelvis through ribs. Keep the eyes level.
-    const lean=.036*travel+.105*drive+.32*crouch+.096*tuck+.009*breathe+.204*brace
+    const lean=.036*travel+.105*drive+.32*crouch+.096*tuck+.009*breathe+.204*brace+.014*inhale
     const chestYaw=-hipYaw*.76+.04*wave-.105*lateral
-    const sideBend=.18*lateral
+    const sideBend=.18*lateral-.046*load+.031*travel*sin(lag+.85)
+    const glance=quiet*(.17*sin(clock*.82+1.26*bias)+.059*sin(.41*clock+.38))
     function torso(j:Joint,parent:Joint,pitch:number,yaw:number,roll:number){
       const residual=j.local.clone().invert().multiply(j.bone.quaternion)
       set(j,parent,rot(pitch,yaw,roll).multiply(j.bind).multiply(residual))
@@ -281,37 +321,39 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     torso(spine,hips,lean*.45,hipYaw*.66,sideBend*.36)
     torso(middle,spine,lean*.78,hipYaw*.07,sideBend*.68)
     torso(chest,middle,lean,chestYaw,sideBend)
-    torso(neck,chest,lean*.58,chestYaw*.63,sideBend)
-    torso(head,neck,lean*.24+.035*wave,.054*sin(clock*.91)*(1-move)-.115*wave,sideBend*.55+.049*wave)
+    torso(neck,chest,lean*.58,chestYaw*.63+.45*glance,sideBend*.72)
+    torso(head,neck,lean*.24+.035*wave+.034*quiet*sin(clock*1.17),glance-.115*wave,sideBend*.55+.049*wave)
 
     for(const l of joints){
       const side=l.sign,greet=side<0?wave:0
-      const elbowSwing=sin(phase-.5*PI-.1)*side
+      const elbowSwing=sin(phase-.5*PI-.1+.07*strideBias)*side*(1+.093*sway+.06*side*strideBias)
       const pump=elbowSwing*travel
       const flap=sin((waveTime-.42)*9.5)
       const reach=brace*(1-.25*side*sideSlip+.057*side*sin(clock*6))
-      const raise=.155*greet+.13*reach*(1-greet)
+      const raise=.155*greet+.13*reach*(1-greet)+.041*inhale-.052*side*load
       const shoulder=l.shoulder
       set(shoulder,chest,spin(Z,side*raise).multiply(chest.pose).multiply(shoulder.bone.quaternion))
       const upstroke=smooth(t,.092,.405)*(1-smooth(t,.54,.95))
       let upper=-.10+.025*sin(clock*1.62+side)+pump*mix(.323,.666,run)-.07*drive
-      upper+=upstroke*1.2-.44*crouch+.076*tuck*side
-      let fore=upper+.261+.089*pump+drive*1.11+.32*upstroke
+      upper+=upstroke*1.2-.44*crouch+.076*tuck*side+.051*side*load-.048*quiet
+      let fore=upper+.261+.089*pump+drive*1.11+.32*upstroke+.125*quiet+.118*side*load
+      fore+=travel*(.083*side*sin(lag)+.061*strideBias)
       upper=mix(upper,.38+.15*side*sideSlip+.12*pump,brace)
       fore=mix(fore,.94+.18*side*sideSlip+.16*pump,brace)
       let hand=fore-.079-.062*drive-.11*brace
       upper=mix(upper,1.4,greet)
       fore=mix(fore,2.82+.056*flap,greet)
       hand=mix(hand,2.934+.109*flap,greet)
-      const out=.241+.04*travel+.083*jump+.835*reach
+      const out=.241+.04*travel+.083*jump+.835*reach+.031*side*load-.012*quiet
       const abduct=mix(out,.787,greet)
-      const foreOut=mix(.111-.045*pump+.77*reach,.028+.247*flap,greet)
+      // The shorter rig has a wider jacket hem relative to its shoulders.
+      const foreOut=mix(.111-.045*pump+.77*reach+(k<1.75?.096:.012)*quiet,.028+.247*flap,greet)
       const wrist=mix(.056+.89*reach,.02+.44*sin((waveTime-.45)*9.5),greet)
       function armPose(j:Joint,parent:Joint,elevation:number,spread:number,twist:number){
         const target=rot(-elevation,.58*chestYaw,spread*side).multiply(spin(Y,twist)).multiply(j.straight)
         set(j,parent,target)
       }
-      const pronation=-side*brace*(1-greet)
+      const pronation=-side*(brace+.24*quiet)*(1-greet)
       armPose(l.arm,shoulder,upper,abduct,.29*greet)
       armPose(l.forearm,l.arm,fore,foreOut,.96*greet+.33*pronation)
       armPose(l.hand,l.forearm,hand,wrist,1.42*greet+.58*pronation)
@@ -319,7 +361,7 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
   }
   function step(moving:boolean,sprint:boolean,dt:number){
     clock+=dt
-    if(seated){sit(seated);return seated}
+    if(seated){sit(seated,dt);return seated}
     name=moving?(sprint?'run':'walk'):'idle'
     if(fade&&(fade.age+=dt)>=.34)fade=undefined
     if(extra){
@@ -339,16 +381,17 @@ export function studentAnimation(mesh:T.SkinnedMesh,animations:T.AnimationClip[]
     const next=position+dt*(moving?1:move)/(mix(.917,.664,run)*clockScale)
     second=(second+Math.floor(next))%2
     position=next%1
-    pose()
+    pose(dt)
     return extra??name
   }
-  function phase():Phase{return {name,position,seat:seated,floorOffset,second,slip,slipSpeed,sideSlip,slipTarget,sideTarget,fade:fade&&{...fade},move,run,clock,action:extra,elapsed}}
+  function phase():Phase{return {name,position,seat:seated,floorOffset,second,slip,slipSpeed,sideSlip,slipTarget,sideTarget,tail,tailSpeed,fade:fade&&{...fade},move,run,clock,action:extra,elapsed}}
   function sync(s?:Phase){
     name=s?.name??'idle';position=s?.position??0;second=s?.second??0
     fade=s?.fade&&{...s.fade}
     seated=s?.seat??null;floorOffset=s?.floorOffset??0
     slip=s?.slip??0;slipSpeed=s?.slipSpeed??0;sideSlip=s?.sideSlip??0
     slipTarget=s?.slipTarget??0;sideTarget=s?.sideTarget??0
+    tail=s?.tail??0;tailSpeed=s?.tailSpeed??0
     move=s?.move??Number(name!=='idle');run=s?.run??Number(name==='run')
     clock=s?.clock??0;extra=s?.action;elapsed=s?.elapsed??0
     if(seated)sit(seated)

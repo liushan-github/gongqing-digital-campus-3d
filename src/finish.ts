@@ -37,7 +37,10 @@ export const finishLight=/* glsl */`
       float drift=breeze(m*.58)+.38*breeze(m*1.78);
       float runOff=breeze(m*vec2(24.,.97));
       float dirt=(1.-smoothstep(.12,.95+drift*.41,wp.y))*.29;
-      float patina=1.+drift*.17+runOff*(.055+.08*wetness)-dirt;
+      float mineral=breeze(m*6.9)+.38*breeze(m*15.7);
+      float fine=1.-smoothstep(.012,.165,length(fwidth(m)));
+      float patina=1.+drift*.17+fine*(mineral*.13+runOff*(.073+.08*wetness))-dirt;
+      outgoingLight*=mix(vec3(.944,.91,.85),vec3(1.02,1.02,1.),.65+.46*drift);
       #ifdef WALL
         // Hairline joints, a recessed bevel and a thin sun-facing edge.
         vec2 q=m*vec2(2.05,3.42);
@@ -47,7 +50,7 @@ export const finishLight=/* glsl */`
         vec2 panel=floor(q);
         float variation=hash21(panel);
         float joint=max(seam.x,seam.y);
-        patina*=1.+(variation-.5)*.053-.27*joint;
+        patina*=1.+(variation-.5)*.067*fine-.29*joint;
         patina+=.037*(1.-smoothstep(.002,.04,gap.y))*step(.5,fract(q.y))*(1.-smoothstep(.02,.13,aa.y));
         outgoingLight*=vec3(1.92,2.01,2.11);
       #else
@@ -71,12 +74,50 @@ export const finishLight=/* glsl */`
       float fresnel=pow(1.-clamp(dot(planeNormal,sight),0.,1.),3.);
       float warm=smoothstep(.052,.32,diffuseColor.r-diffuseColor.b);
       float tint=hash21(floor(vec2((wp.x+wp.z)*.24,wp.y*.273)));
-      float room=.04+.10*daylight+lampStrength*(1.69+1.07*tint);
-      outgoingLight=outgoingLight*(.72+.26*tint)+diffuseColor.rgb*warm*room;
-      float skyMask=smoothstep(-.21,.38,reflectedRay.y);
+      float curtains=smoothstep(.33,.85,tint);
+      if(windowSeed>=0.){
+        // With the room lights off, warm blinds are darker than the
+        // reflected sky. Give each pane a different blind height and tint.
+        float roomSide=fract(windowSeed*37.671);
+        float blindHeight=.86*pow(fract(windowSeed*4.3),1.65);
+        float filterPx=max(fwidth(vMapUv.y),.004);
+        float shade=1.-smoothstep(blindHeight-filterPx,blindHeight+filterPx,vMapUv.y);
+        float slats=.93+.07*cos(vMapUv.y*177.)*(1.-smoothstep(.008,.037,filterPx));
+        vec3 blind=mix(vec3(.056,.065,.069),vec3(.177,.175,.151),roomSide)*slats;
+        float frame=1.-smoothstep(.011,.042,abs(fract(vMapUv.x*6.+.5)-.5));
+        shade*=1.-frame;
+        outgoingLight*=mix(vec3(.69,.80,.89),vec3(1.16,1.05,.88),windowSeed);
+        outgoingLight*=1.-warm*daylight*(.39+.42*roomSide);
+        outgoingLight=mix(outgoingLight,blind*(.09+.91*daylight),shade*.77);
+        curtains=max(curtains,roomSide);
+        warm*=1.-.78*shade;
+      }
+      float room=.03+.062*daylight+lampStrength*(.89+2.01*tint);
+      outgoingLight=outgoingLight*(.46+.43*tint)+diffuseColor.rgb*warm*room;
+      outgoingLight=mix(outgoingLight,dot(outgoingLight,vec3(.2126,.7152,.0722))*vec3(.74,.87,1.08),curtains*warm*.58*daylight);
+      float skyMask=smoothstep(-.07,.46,reflectedRay.y);
+      // Reproject a row of crowns beyond the reflected facade. Use the
+      // original tree atlas, and only modulate window panes, never mullions.
+      vec3 axis=abs(planeNormal);
+      float depth=17./max(.45,abs(dot(planeNormal,reflectedRay)));
+      vec3 backdrop=wp+reflectedRay*depth;
+      float row=mix(backdrop.x,backdrop.z,step(axis.z,axis.x))*.138;
+      float y=backdrop.y*(.093+.018*hash21(vec2(floor(row),1.)));
+      float grad=max(fwidth(row),fwidth(y));
+      vec2 sampleUv=vec2((fract(row)+step(.5,hash21(vec2(floor(row),9.))))*.5,clamp(y,0.,1.));
+      vec4 crown=textureGrad(reflectedTrees,sampleUv,vec2(.46*grad,0.),vec2(0.,grad));
+      float cover=crown.a*(1.-smoothstep(.86,1.01,y))*smoothstep(-.08,.08,y);
+      float treeline=1.-smoothstep(.07,.45,grad);
+      float dirtGlass=breeze(vec2((wp.x+wp.z)*6.7,wp.y*.8));
       float steel=smoothstep(.37,.48,diffuseColor.b);
       vec3 glazing=mix(vec3(.011,.026,.026),vec3(.12,.236,.33),skyMask);
-      outgoingLight+=glazing*(daylight+.045)*(.52+.87*fresnel)*(1.-steel*.83)*(1.-warm*.65);
+      float reflectance=(.52+.87*fresnel)*(1.-steel*.83)*(1.-warm*.65);
+      glazing=mix(glazing,vec3(.15,.20,.22),.43*clouds);
+      glazing=mix(glazing,crown.rgb*.34+vec3(.012,.024,.025),cover*treeline*.78);
+      outgoingLight*=1.-.24*cover*treeline*daylight*reflectance;
+      outgoingLight+=glazing*(daylight+.045)*reflectance*(1.+dirtGlass*.055*treeline);
+      float glint=pow(max(dot(reflectedRay,sunDir),0.),82.);
+      outgoingLight+=vec3(.85,.62,.44)*glint*daylight*(1.-clouds)*reflectance;
       outgoingLight*=.76+.24*smoothstep(.0,.18,1.-vMapUv.y);
     }
   #endif
