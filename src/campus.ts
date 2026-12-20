@@ -6,7 +6,8 @@ import {buildGarden} from './garden'
 import {type Effects} from './materials'
 import {vegetation} from './nature'
 import {distantCanopy,trimmedHedge} from './botany'
-import {glow,random,sportCourt,surfaceMaps,textMap} from './surfaces'
+import {glow,paint,random,sportCourt,surfaceMaps,textMap} from './surfaces'
+import {drawNationalFlag,field,hoistX,mast} from './nationalFlag'
 import {sites,type Site} from './data'
 
 type Solid={x:number,z:number,w:number,d:number,h:number,id?:string}
@@ -233,39 +234,41 @@ export function buildCampus(world:T.Scene,fx:Effects) {
       slab('#495562',0,25+s*z,x*2,.22,.094)
     }
   }
-  post('#a4abae',-7.6,6.5,29,13,.16)
-  const cloth=new T.PlaneGeometry(3,1.95,36,14)
-  const coords=cloth.attributes.position
-  for(let i=0;i<coords.count;i++){
-    const x=coords.getX(i)+1.5
-    coords.setZ(i,0)
-    coords.setY(i,coords.getY(i)-x*.17)
-  }
-  cloth.computeVertexNormals()
-  const banner=fx.prepare(new T.MeshStandardMaterial({color:'#cb291b',roughness:.83,side:T.DoubleSide}))
-  const prepare=banner.onBeforeCompile.bind(banner)
-  banner.onBeforeCompile=(shader,r)=>{
-    prepare(shader,r)
+  const sleeveY=mast.top-field.height/2
+  post('#a4abae',mast.x,(mast.top-field.height)/2,mast.z,mast.top-field.height,.16)
+  post('#ffffff',mast.x,sleeveY,mast.z,field.height,mast.sleeveRadius*2)
+  const cloth=new T.PlaneGeometry(field.width,field.height,36,16)
+  // One two-sided fabric surface. The reverse is naturally mirrored and
+  // the printed stars follow the same vertices as the fabric in the wind.
+  const print=paint(960,640,drawNationalFlag)
+  print.name='五星红旗'
+  const banner=new T.MeshStandardMaterial({map:print,roughness:.83,side:T.DoubleSide})
+  // Keep the national colours in analytical and holographic views too.
+  banner.onBeforeCompile=shader=>{
+    shader.uniforms.clockSec=fx.u.clockSec
+    shader.uniforms.wind=fx.u.wind
     shader.vertexShader='uniform float clockSec,wind;\n'+shader.vertexShader
       .replace('#include <beginnormal_vertex>',`
         #include <beginnormal_vertex>
-        float run=position.x+1.5;
+        float run=uv.x*${field.width.toFixed(3)};
         float phase=3.55*run-clockSec*4.74-.68*position.y+sin(clockSec*1.65);
         float ripple=phase*1.78-.78*position.y+sin(clockSec*1.7);
         float amp=.082+.036*sin(1.38*clockSec)+.037*wind;
         float wave=sin(phase)+.235*sin(ripple);
-        objectNormal=normalize(vec3(-amp*(wave+run*(3.55*cos(phase)+1.485*cos(ripple))),
-           amp*run*(.68*cos(phase)+.467*cos(ripple)),1.));
+        float flex=run*(.32+.68*uv.x);
+        objectNormal=normalize(vec3(-amp*((.32+1.36*uv.x)*wave+flex*(3.55*cos(phase)+1.485*cos(ripple))),
+           amp*flex*(.68*cos(phase)+.467*cos(ripple)),1.));
       `).replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        transformed.z+=amp*run*wave;
-        transformed.y+=.067*run*cos(phase*.53);
-        transformed.x-=.023*run*(1.+sin(phase));
+        transformed.z+=amp*flex*wave;
+        transformed.y+=.06*flex*cos(phase*.53)-.13*run*uv.x;
+        transformed.x-=.023*flex*(1.+sin(phase));
       `)
   }
   banner.customProgramCacheKey=()=>'campus-ripstop'
   const flag=new T.Mesh(cloth,banner)
-  flag.position.set(-6.1,12,29)
+  flag.name=print.name
+  flag.position.set(hoistX+field.width/2,sleeveY,mast.z)
   world.add(flag)
   for(const s of [-1,1])for(let i=0;i<8;i++)hedge(s*(16+i*4.5),12+Math.sin(i)*3,5,1.3,3)
   for(const [x,z,w,d] of [[-6,-164,12,26],[13,-70,18.6,53],[101,141,14,27],[101,82,15,16],[105,24,14,20],[31,-25,4,40],[-27,-31,4,27],[-37,-100,15,33],[39,-82,47,3],[87,46,76,2.6],[75,105,30,2.4],[-34,47.5,43,2.9],[-34,168,43,2.9]]){

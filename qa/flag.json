@@ -1,0 +1,39 @@
+{
+  "timeZone": "Asia/Shanghai",
+  "testedAt": "2026-12-20 11:08:52",
+  "status": "通过",
+  "sha256": "f5d15e24810a149e5abc729d8cd4562ac8b5b458142a46bce76a726e98c4bd71",
+  "frames": {
+    "front": {
+      "position": [
+        -6.287,
+        12.27,
+        33.997
+      ],
+      "red": 204412,
+      "left": 6062,
+      "right": 0
+    },
+    "hologram": {
+      "position": [
+        -6.287,
+        12.27,
+        33.997
+      ],
+      "red": 204597,
+      "left": 5886,
+      "right": 0
+    },
+    "back": {
+      "position": [
+        -6.287,
+        12.27,
+        23.6
+      ],
+      "red": 187529,
+      "left": 114,
+      "right": 5187
+    }
+  },
+  "errors": []
+}
