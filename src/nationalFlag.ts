@@ -2,6 +2,7 @@
 // outside of the white sleeve, which is separate from the 3:2 design.
 export const mast={x:-7.6,z:29,top:13,sleeveRadius:.085}
 export const field={width:2.88,height:1.92}
+export const flagBounds={sway:.85,drop:1,rise:.31}
 export const hoistX=mast.x+mast.sleeveRadius-.006
 
 // 国旗制法说明（中华人民共和国国旗法附件）. Coordinates are measured

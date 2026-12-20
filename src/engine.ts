@@ -737,6 +737,11 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     const cx=near?Math.round(player.x/25)*25:0,cz=near?Math.round(player.z/25)*25:0
     const nextLight=[minutes,weather,s.holo,s.layer,near,cx,cz].join('.')
     relight(s.climate,camera.position.y)
+    // Advance once for both the reflected view and the main pass.
+    const flag=campus.updateFlag()
+    el.dataset.flagWind=flag.wind.toFixed(3)
+    el.dataset.flagPhase=flag.phase.toFixed(3)
+    el.dataset.flagTip=flag.tip.toFixed(3)
     if(lightingKey!==nextLight){
       const span=near?68:269
       sun.shadow.camera.left=sun.shadow.camera.bottom=-span

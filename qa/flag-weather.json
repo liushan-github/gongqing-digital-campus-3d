@@ -1,0 +1,78 @@
+{
+  "timeZone": "Asia/Shanghai",
+  "testedAt": "2026-12-20 11:21:04",
+  "status": "通过",
+  "sha256": "809cddcf8bbdefc604f0ea2254a4d19941c712364c656445e69bea1b61af5b12",
+  "frames": {
+    "mist": {
+      "position": [
+        -6.826,
+        12.274,
+        34.259
+      ],
+      "red": 179590,
+      "left": 5252,
+      "right": 0,
+      "wind": 0.18,
+      "phase": 40.824,
+      "tip": 0.054,
+      "camera": "-6.826,12.274,34.259",
+      "minutes": "990",
+      "cycle": {
+        "samples": 66,
+        "radians": 6.383,
+        "min": -0.132,
+        "max": 0.066,
+        "span": 0.198
+      },
+      "pauseResume": true
+    },
+    "clear": {
+      "position": [
+        -6.826,
+        12.274,
+        34.259
+      ],
+      "red": 185440,
+      "left": 5411,
+      "right": 0,
+      "wind": 0.32,
+      "phase": 51.349,
+      "tip": 0.154,
+      "camera": "-6.826,12.274,34.259",
+      "minutes": "990",
+      "cycle": {
+        "samples": 59,
+        "radians": 6.391,
+        "min": -0.121,
+        "max": 0.217,
+        "span": 0.338
+      },
+      "pauseResume": true
+    },
+    "rain": {
+      "position": [
+        -6.826,
+        12.274,
+        34.259
+      ],
+      "red": 164207,
+      "left": 5135,
+      "right": 0,
+      "wind": 1,
+      "phase": 68.346,
+      "tip": -0.05,
+      "camera": "-6.826,12.274,34.259",
+      "minutes": "990",
+      "cycle": {
+        "samples": 26,
+        "radians": 6.316,
+        "min": -0.255,
+        "max": 0.316,
+        "span": 0.571
+      },
+      "pauseResume": true
+    }
+  },
+  "errors": []
+}

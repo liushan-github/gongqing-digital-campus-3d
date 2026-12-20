@@ -1,5 +1,5 @@
 import type {Mesh,Object3D,InstancedMesh} from 'three'
-import {field,hoistX,mast} from './nationalFlag'
+import {field,hoistX,mast,flagBounds} from './nationalFlag'
 
 type Solid={x:number,z:number,w:number,d:number,h:number,id?:string}
 type Volume={x:number,z:number,dx:number,dz:number,lo:number,hi:number,r:number}
@@ -113,7 +113,7 @@ export function campusCollision(solids:Solid[],targets:Mesh[]=[],trees:number[][
   for(let i=0;i<5;i++)stair(0,16.59,11.17-i*.34,5.64-i*.69,.116+i*.112)
   post(mast.x,mast.z,mast.sleeveRadius,mast.top)
   // Full wave envelope, including the fly edge in the strongest rain.
-  box(hoistX+field.width/2,mast.z,field.width,1.12,mast.top+.18,mast.top-field.height-.56)
+  box(hoistX+field.width/2,mast.z,field.width,2*flagBounds.sway,mast.top+flagBounds.rise,mast.top-field.height-flagBounds.drop)
 
   // Library curtain wall, entrance arch and east colonnade.
   box(-4.8,-98.72,12.4,1.48,21.83)
