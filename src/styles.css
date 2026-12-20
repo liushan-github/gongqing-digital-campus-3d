@@ -214,12 +214,9 @@ body:has(.stage.roaming) [data-block-id]:has(.dv-slot:not([data-slot=title])){vi
 
 .clock{gap:10px;white-space:nowrap}
 .clock strong{font-size:21px;font-variant-numeric:tabular-nums;min-width:92px}
-.clock .demo-badge{margin:0 8px 0 0;gap:6px;padding:4px 10px;background:linear-gradient(95deg,#144951,#0b3544);
-  border-block:1px solid #60ded4aa;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
-  color:#8bffdc;letter-spacing:.07em;font-size:15px;font-weight:600}
-.clock .demo-badge svg{width:17px;height:17px;color:inherit}
-.clock .demo-badge[aria-pressed=false]{color:#ffda94}
-.clock .demo-badge:hover,.clock .demo-badge:focus-visible{background:#185755}
+.clock .demo-badge{margin:0 8px 0 0;gap:10px;padding:4px 0;letter-spacing:inherit;text-shadow:inherit}
+.clock .demo-badge svg{width:17px;height:17px}
+.clock .demo-badge[aria-pressed=false] svg{color:#ffda94}
 .rail i,.flow em{position:relative;overflow:hidden;transition:width 1.1s ease}
 .rail i::after,.flow em::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent 60%,#f3fffba3 92%,transparent);animation:sample-shine 5s ease-in-out infinite}
 .meter-pulse{animation:sample-pulse 1.9s ease-in-out infinite;transform-box:fill-box;transform-origin:center;opacity:.25}
