@@ -33,6 +33,14 @@
         "gongqing-campus-wall-normal.jpg",
         "gongqing-campus-wall-roughness.jpg"
       ]
+    },
+    {
+      "key": "identity",
+      "label": "学院标识",
+      "hint": "学院官网校徽与中英文校名标准组合",
+      "files": [
+        "gongqing-campus-wordmark.png"
+      ]
     }
   ],
   "resources": {
@@ -99,6 +107,10 @@
     "road-roughness": {
       "folder": "environment",
       "file": "gongqing-campus-road-roughness.jpg"
+    },
+    "school-mark": {
+      "folder": "identity",
+      "file": "gongqing-campus-wordmark.png"
     }
   },
   "containerLibrary": {

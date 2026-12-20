@@ -1,3 +1,4 @@
+import {atMemorial} from './memorialSite'
 import * as T from 'three'
 import {random,surface} from './surfaces'
 import type {Effects} from './materials'
@@ -112,15 +113,15 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
     const count=thick?7:3
     for(let k=0;k<count;k++){
       const a=angle+k*2.39996+shoot()*.63,dx=sin(a),dz=cos(a)
-      const travel=spread*(.18+.8*shoot()),w=(.014+.018*shoot())*(.75+.4*size)
+      const travel=spread*(.18+.8*shoot()),w=(.007+.013*shoot())*(.75+.4*size)
       const high=stature*(.56+.44*shoot()),lift=high*(.38+.62*shoot())
       const bx=x+(shoot()-.5)*.132,bz=z+(shoot()-.5)*.132
       const tone=shoot()<.63?color:pickGreen()
       const n=leaves.vertex(bx-dz*w,-.108,bz+dx*w,base,.34)
       leaves.vertex(bx+dz*w,-.108,bz-dx*w,base,.48)
-      const bend=.23+.19*shoot(),x1=bx+dx*travel*bend,z1=bz+dz*travel*bend
-      leaves.vertex(x1-dz*w,-.089+high*.84,z1+dx*w,tone,shade*.87)
-      leaves.vertex(x1+dz*w,-.089+high*.80,z1-dx*w,tone,shade*1.12)
+      const bend=.13+.35*shoot(),x1=bx+dx*travel*bend,z1=bz+dz*travel*bend
+      leaves.vertex(x1-dz*w*.58,-.089+high*.78,z1+dx*w*.58,tone,shade*.87)
+      leaves.vertex(x1+dz*w*.58,-.089+high*.76,z1-dx*w*.58,tone,shade*1.12)
       leaves.vertex(bx+dx*travel,-.089+lift,bz+dz*travel,tone,shade*1.43)
       leaves.indices.push(n,n+1,n+2,n+1,n+3,n+2,n+2,n+3,n+4)
     }
@@ -227,7 +228,6 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
   border([[24,95],[31,89],[37,88],[43,90],[45,96]],1.04,.54,0x798740,0xf2c492)
   border([[48,66],[45,72],[40,76],[44,80],[49,81]],1.63,.76,0x475e33)
   border([[31,104],[35,100],[41,99],[49,102]],1.96,.88,0x324a2c)
-  border([[20,101],[23,100.2],[26,101],[29,103]],.9,.39,0x8d8143,0xea795c)
   // South shade garden bends around the car park.
   border([[31,118],[35,124],[31,132],[29,135]],2.02,.91,0x40542a)
   border([[28,122],[30,126],[29,131]],1.27,.46,0x799149,0xd87684)
@@ -254,11 +254,64 @@ export function buildGarden(world:T.Scene,fx:Effects,tree:(x:number,z:number,siz
   }
   seat(29.9,71.7,1)
   seat(30.9,137.9,1)
-  // A granite pedestal brings the three rings down to the lawn.
-  const base=sample([[18.91,103],[27.85,103]])
-  stone.sweep(base,0x887d70,()=>[[-.69,-.1,.6],[-.69,.45],[-.62,.52],[.62,.52],[.69,.45],[.69,-.1,.6]])
-  for(const x of [18.91,27.85])stone.sweep(sample([[x,102.31],[x,103.69]]),0x786f63,()=>[[0,-.10,.6],[0,.45]])
-  solid(23.38,103,8.94,1.38,4.6)
+  // A low bed of yellow coreopsis below the sculpture, clear of the path.
+  const seed=random(31267)
+  // Broader waxy leaves on a burgundy hedge. A shaded inner mass fills the
+  // gaps between shoots without requiring a second transparent leaf layer.
+  const hedge=random(311)
+  const path=sample([atMemorial(-7,-1.9),atMemorial(-3,-1.93),atMemorial(3,-2.14),atMemorial(6,-2.46)],.19)
+  leaves.sweep(path,0x541f32,p=>{
+    const h=.72+.05*sin(26*p.t)+.04*hedge()
+    return [[-.51,-.1,.36],[-.56,h*.68,.67],[-.41,h*.93,.93],[0,h,1],[.43,h*.91,.77],[.54,h*.68,.46],[.49,-.11,.25]]
+  })
+  for(const [i,p] of path.entries()){
+    if(i%4===0)solid(p.x,p.z,1.41,1.41,1.03)
+    for(let j=0;j<56;j++){
+      const t=hedge()*PI,a=hedge()*PI*2,w=.017+hedge()*.023
+      const b=.54+.125*hedge(),d=cos(t)*b
+      const x=p.x+p.nx*d+(hedge()-.5)*.24,z=p.z+p.nz*d+(hedge()-.5)*.24
+      const y=.43+.44*sin(t)+hedge()*.124+.05*sin(26*p.t)
+      const tone=[0x781f36,0x862f4c,0x431d31,0x64172f,0xa4393c][Math.floor(hedge()*5)]
+      const dx=cos(a)*w,dz=sin(a)*w
+      const n=leaves.vertex(x-dx,y-.05,z-dz,tone,.46)
+      leaves.vertex(x-dz,y-.012,z+dx,tone,.89)
+      leaves.vertex(x+dz,y+.009,z-dx,tone,1.04)
+      leaves.vertex(x+dx*1.89,y+.038,z+dz*1.89,tone,1.3)
+      leaves.indices.push(n,n+1,n+2,n+1,n+3,n+2)
+    }
+  }
+  // Arching leaves taper and twist. Short runners cross the edge of the bed
+  // and blend the shadow at the root into the surrounding lawn.
+  for(let i=0;i<1180;i++){
+    const u=-5.07+seed()*10.14
+    const t=seed(),depth=.706+t*(1.61+.26*sin(u*2.53)+.39*cos(u*.81)+.69*seed())
+    const [x,z]=atMemorial(u,depth)
+    const density=Math.min(1,(5.27-Math.abs(u))*1.56,1.53-t)
+    const patch=.71+.27*cos(4*x+7*z)+.18*seed(),size=patch*density
+    const color=[0x3e6b22,0x578623,0x466526,0x6b8822,0x839037][i%5]
+    const phi=seed()*PI*2
+    for(let j=0;j<6;j++){
+      const a=phi+2.399*j,dx=cos(a),dz=sin(a),h=.04+(.21+seed()*.49)*size
+      const reach=.039+seed()*.31*size,w=.004+seed()*.010,bend=.11+.71*seed()
+      const n=leaves.positions.length/3
+      for(let k=0;k<=3;k++){
+        const u=k/3,r=.018*u+reach*u*u
+        const y=-.105+h*(1.85*u-(.53+bend)*u*u),twist=a+u*(.2+sin(phi)*.73)
+        for(const side of [-1,1]){
+          const b=w*side*(.99-u*u*.958)
+          leaves.vertex(x+dx*r-sin(twist)*b,y,z+dz*r+cos(twist)*b,color,(.22+1.08*u)*(.97+side*.14))
+        }
+        if(k){const q=n+2*k;leaves.indices.push(q-2,q-1,q,q,q-1,q+1)}
+      }
+    }
+    if(seed()<.16&&density>.65)bloom(x,.13+.35*size+seed()*.13,z,seed()<.61?0xffa705:0xffd71a)
+  }
+  // A chain of overlapping proxies follows the angled footprint and leaves
+  // the path at the ends open for both the walker and the follow camera.
+  for(let i=-10;i<=10;i++){
+    const [x,z]=atMemorial(.465*i,0)
+    solid(x,z,1.42,1.27,4.86)
+  }
 
   for(const [x,z,h] of [[18,48,6],[29,51,5],[46,47,5.5],[19,58,4.5],[42,64,6.2],[16,74,5],
       [41,71,5],[47,94,7],[29,96,6],[31,99,4.3],[29,119,5.4],[47,117,6],

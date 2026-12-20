@@ -1,5 +1,6 @@
 import {teach} from './studentAnimation'
 import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {createClassroom} from './classroom'
 import {createLibrary} from './library'
@@ -24,20 +25,32 @@ function openBook(){
   // Bound pages curve outward from the stitched gutter. Keep the surface
   // fixed at the fore-edge where the reading pose grips the two covers.
   const paper=new T.PlaneGeometry(.34,.234,64,8).rotateX(-Math.PI/2)
-  const pos=paper.attributes.position
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),z=pos.getZ(i),a=Math.abs(x)/.17
+  const contour=(x:number,z:number)=>{
+    const a=Math.abs(x)/.17
     const bow=.011*Math.sin(Math.PI*Math.pow(a,.54))*(1-a*.57)
-    const corner=.0029*Math.pow(a,6)*T.MathUtils.smoothstep(-z,.063,.117)
-    pos.setY(i,.0118+bow+corner)
+    return bow+.0029*Math.pow(a,6)*T.MathUtils.smoothstep(-z,.063,.117)
   }
+  const pos=paper.attributes.position
+  for(let i=0;i<pos.count;i++)pos.setY(i,.0118+contour(pos.getX(i),pos.getZ(i)))
   paper.computeVertexNormals()
   leaf.anisotropy=4
   const page=new T.Mesh(paper,new T.MeshStandardMaterial({map:leaf,roughness:.89,emissive:0xfff3df,emissiveMap:leaf,emissiveIntensity:.23}))
-  const cover=new T.Mesh(new T.BoxGeometry(.354,.005,.246),new T.MeshStandardMaterial({color:0x285455}))
+  const cover=new T.Mesh(new RoundedBoxGeometry(.354,.005,.246,1,.0021),new T.MeshStandardMaterial({color:0x285455}))
   cover.position.y=-.008
-  const stack=new T.Mesh(new T.BoxGeometry(.340,.017,.234),new T.MeshStandardMaterial({color:0xd9cbb4,roughness:.91}))
-  stack.position.y=.00295
+  // Each folded signature follows the same spine contour as the printed
+  // leaf. The cut edges of the book close the gap beneath the curled paper.
+  const block=new T.BoxGeometry(.34,.017,.234,64,14,8)
+  const edge=block.attributes.position,tone=[]
+  for(let i=0;i<edge.count;i++){
+    const x=edge.getX(i),z=edge.getZ(i),level=edge.getY(i)/.017+.5
+    edge.setY(i,edge.getY(i)+level*contour(x,z))
+    const light=Math.round(level*14)%2?.74:1
+    tone.push(light,light,light)
+  }
+  block.setAttribute('color',new T.Float32BufferAttribute(tone,3))
+  block.computeVertexNormals()
+  const stack=new T.Mesh(block,new T.MeshStandardMaterial({color:0xe2d5bb,roughness:.91,vertexColors:true}))
+  stack.position.y=.0031
   book.add(cover,stack,page)
   book.rotation.order='YXZ'
   let cache=''
@@ -56,6 +69,15 @@ function openBook(){
     const seam=ctx.createLinearGradient(337,0,431,0)
     for(const [at,color] of [[0,'#fff5df'],[.39,'#ebd9bd'],[.5,'#a0876b'],[.59,'#ede1cd'],[1,'#fff5df']] as const)seam.addColorStop(at,color)
     ctx.fillStyle=seam;ctx.fillRect(337,0,94,512)
+    // Uneven paper sizing, slightly rubbed corners and a warm page edge.
+    const edges=ctx.createLinearGradient(0,0,768,0)
+    for(const [at,c] of [[0,'#8051225e'],[.025,'#ac8c6131'],[.17,'#ac8c6100'],[.83,'#ac8c6100'],[.975,'#ac8c6131'],[1,'#8051225e']] as const)
+      edges.addColorStop(at,c)
+    ctx.fillStyle=edges;ctx.fillRect(0,0,768,512)
+    let seed=1785+s.book*19+s.page
+    const next=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+    ctx.fillStyle='#72563216'
+    for(let i=0;i<12400;i++)ctx.fillRect(768*next(),512*next(),.7+1.8*next(),.8)
     cover.material.color.set(b.color)
     const breaks=Array.from(content.matchAll(/[，。？！]/g),v=>v.index!+1).filter(j=>j<content.length)
     const half=breaks.sort((a,b)=>Math.abs(a-content.length/2)-Math.abs(b-content.length/2))[0]??Math.ceil(content.length/2)
@@ -72,6 +94,36 @@ function openBook(){
         ctx.fillText(part.slice(n,end),x,141+row++*41)
         n=end
       }
+      // Small letterpress illustration below the text. The chapter selects
+      // the subject and the page selects the profile and ink density.
+      ctx.save();ctx.translate(x,328)
+      ctx.strokeStyle=b.color;ctx.fillStyle=b.color
+      ctx.lineWidth=1.35;ctx.globalAlpha=.65
+      if(i===0&&row<5){
+        if(s.book===1){
+          for(let n=0;n<3;n++){
+            const u=76+74*n
+            const sphere=ctx.createRadialGradient(u-11+n*3,28,1,u,44,28)
+            sphere.addColorStop(0,'#fcf6e2');sphere.addColorStop(.38+n*.08,'#a3b8c0')
+            sphere.addColorStop(.9,b.color);sphere.addColorStop(1,'#597385')
+            ctx.fillStyle=sphere;ctx.beginPath();ctx.arc(u,44,27,0,Math.PI*2);ctx.fill()
+          }
+        }else{
+          for(let n=0;n<4;n++){
+            ctx.beginPath()
+            for(let j=0;j<=240;j++){
+              const u=j/240
+              const h=42+n*9-25*Math.sin(Math.PI*u)*Math.abs(Math.sin(9*u+n+.4*s.page))+(next()-.5)*2
+              if(j)ctx.lineTo(j+30,h)
+              else ctx.moveTo(30,h)
+            }
+            ctx.stroke()
+          }
+        }
+      }
+      ctx.globalAlpha=.35;ctx.fillStyle=b.color
+      ctx.fillRect(0,104,301,1.4)
+      ctx.restore()
       ctx.fillText(String(2*s.page+i+1),x+140,468)
     }
     ctx.restore();leaf.needsUpdate=true

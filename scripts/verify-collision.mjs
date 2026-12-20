@@ -29,7 +29,7 @@ const {clear,cameraClear,ground}=campus
 const errors=[]
 function check(ok,...details){if(!ok)errors.push(details.join(' '))}
 for(const s of campus.solids)check(!clear(s.x,s.z), 'inside',JSON.stringify(s))
-const starts=[[-2.4,95],[1.7,42],[99,151],[104,37],[-101,-61],[-6,-155],[12,-69],[0,220],[-34,165],[0,222],[-58,66],[-93,7]]
+const starts=[[-2.4,95],[15.54,100.6],[1.7,42],[99,151],[104,37],[-101,-61],[-6,-155],[12,-69],[0,220],[-34,165],[0,222],[-58,66],[-93,7]]
 for(const [x,z] of starts){
   check(clear(x,z),'start',x,z)
   check(cameraClear(x,z,ground(x,z)+1.45),'view',x,z)
@@ -89,6 +89,17 @@ for(const actor of ['garden','street']){
     }
   }
   check(failed===0,actor,'uncovered vertices',failed)
+}
+world.updateMatrixWorld(true)
+for(const m of campus.targets.filter(m=>m.name.startsWith('五四主题雕塑'))){
+  const attr=m.geometry.attributes.position,pt=new T.Vector3()
+  for(let i=0;i<attr.count;i++){
+    pt.fromBufferAttribute(attr,i).applyMatrix4(m.matrixWorld)
+    if(pt.y>.13&&(clear(pt.x,pt.z)||cameraClear(pt.x,pt.z,pt.y))){
+      check(false,'sculpture',m.name,pt.toArray())
+      break
+    }
+  }
 }
 const trails=campus.targets.find(m=>m.name==='花园步道').geometry.attributes.position
 let misses=0

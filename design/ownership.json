@@ -38,6 +38,11 @@
       "key": "environment",
       "label": "实景材质",
       "hint": "全景天空、远景树木、地表与墙面实拍材质"
+    },
+    {
+      "key": "identity",
+      "label": "学院标识",
+      "hint": "学院官网校徽与中英文校名标准组合"
     }
   ],
   "resources": {
@@ -136,6 +141,13 @@
       "file": "gongqing-campus-road-roughness.jpg",
       "width": 1024,
       "height": 1024
+    },
+    "school-mark": {
+      "folder": "identity",
+      "file": "gongqing-campus-wordmark.png",
+      "width": 800,
+      "height": 200,
+      "source": "https://www.ncugqxy.edu.cn/images/ndgy/xuexiaologo.png"
     }
   }
 }

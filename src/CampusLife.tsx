@@ -1,6 +1,9 @@
 import {useEffect,useRef,useState} from 'react'
-import {BookOpen,BookMarked,Check,ChevronRight,ChevronLeft,Hand,GraduationCap,Armchair,Volume2,Square,X,Trees,CornerUpLeft,HandHeart,ArrowUpFromLine,DoorOpen} from 'lucide-react'
+import {BookOpen,BookMarked,Check,ChevronRight,ChevronLeft,Hand,GraduationCap,Armchair,Volume2,Square,X,Trees,CornerUpLeft,HandHeart,ArrowUpFromLine,DoorOpen, Landmark} from 'lucide-react'
 import {books,lesson,initialStudy,type Study,type Room} from './lessons'
+import light from '../model/lecture/lesson-1.wav?inline'
+import highlight from '../model/lecture/lesson-2.wav?inline'
+import materials from '../model/lecture/lesson-3.wav?inline'
 import './tour.css'
 import './study-hud.css'
 
@@ -55,32 +58,42 @@ export function useActivities(){
 }
 type Activities=ReturnType<typeof useActivities>
 
-function Narrate({text}:{text:string}){
-  const [status,set]=useState<'idle'|'playing'|'unavailable'>('idle')
-  const active=useRef<SpeechSynthesisUtterance|null>(null)
-  function stop(){
-    if(active.current){
-      active.current.onend=active.current.onerror=null
-      active.current=null
-      window.speechSynthesis.cancel()
-    }
-  }
-  useEffect(()=>{window.speechSynthesis?.getVoices();return stop},[])
+// Original Mandarin explanations rendered offline with a stock MeloTTS voice.
+// Keep audio and the active sentence in the same keyed component as the slide.
+const recordings=[light,highlight,materials]
+function Explain({slide,turn}:{slide:number,turn:(n:number)=>void}){
+  const [cue,setCue]=useState(-1),[error,failed]=useState(false)
+  const ref=useRef<HTMLAudioElement>(null)
+  const page=lesson[slide]
+  useEffect(()=>{
+    const audio=ref.current!
+    const stop=()=>{audio.pause();setCue(-1)}
+    const visibility=()=>{if(document.hidden)stop()}
+    document.addEventListener('visibilitychange',visibility)
+    return ()=>{document.removeEventListener('visibilitychange',visibility);audio.pause()}
+  },[])
   function play(){
-    if(active.current){stop();set('idle');return}
-    const synth=window.speechSynthesis
-    const voice=synth?.getVoices().find(v=>v.localService&&/^zh[-_]CN/i.test(v.lang))
-    if(!voice){set('unavailable');return}
-    const line=new SpeechSynthesisUtterance(text)
-    active.current=line;line.voice=voice;line.lang=voice.lang;line.rate=.94
-    line.onend=()=>{active.current=null;set('idle')}
-    line.onerror=()=>{active.current=null;set('unavailable')}
-    set('playing');synth.speak(line)
+    const audio=ref.current!
+    if(cue>=0){audio.pause();audio.currentTime=0;setCue(-1);return}
+    failed(false);setCue(0)
+    audio.play().catch(()=>{if(ref.current===audio){setCue(-1);failed(true)}})
   }
-  return <button data-listen onClick={play}>{status==='playing'?<><Square/>停止讲解</>:status==='unavailable'?'未找到本机普通话语音，重试':<><Volume2/>播放讲解</>}</button>
+  return <>
+    <p>{page.cues.map(({at,text},i)=><span key={at} data-spoken={cue===i}>{text}</span>)}</p>
+    <audio ref={ref} src={recordings[slide]} preload="none" onEnded={()=>setCue(-1)}
+      onTimeUpdate={e=>{
+        const a=e.currentTarget
+        if(!a.paused)setCue(page.cues.filter(c=>c.at<=a.currentTime).length-1)
+      }}/>
+    <footer>
+      <button data-listen onClick={play}>{cue>=0?<><Square/>停止讲解</>:<><Volume2/>{error?'重试讲解':'播放讲解'}</>}</button>
+      <button data-back aria-label="上一页" disabled={!slide} onClick={()=>turn(slide-1)}><ChevronLeft/></button>
+      <button data-next aria-label="下一页" disabled={slide===lesson.length-1} onClick={()=>turn(slide+1)}><ChevronRight/></button>
+    </footer>
+  </>
 }
 
-export function CampusLife({life,go,allowActions,perform}:{life:Activities,go:(id:Room|'gallery')=>void,allowActions:boolean,perform:(id:'jump'|'wave')=>void}){
+export function CampusLife({life,go,allowActions,perform}:{life:Activities,go:(id:Room|'gallery'|'youth')=>void,allowActions:boolean,perform:(id:'jump'|'wave')=>void}){
   const {study,seated,patch,panel,setPanel,toggle,shelf,setShelf,interact,context,label,stand}=life
   const {room,book,page,slide,clap}=study
   const hall=room==='hall',lib=room==='library'
@@ -97,7 +110,7 @@ export function CampusLife({life,go,allowActions,perform}:{life:Activities,go:(i
   const turn=(n:number)=>patch(hall?{slide:n}:{page:n})
   return <>
     {panel==='visit'&&<div className="destinations" aria-label="校园体验">
-      {([['hall','第一教学楼','选座听课',GraduationCap],['library','图书馆','借书阅读',BookOpen],['gallery','湖畔长廊','坐看湖景',Trees]] as const).map(([id,title,text,Icon])=>
+      {([['hall','第一教学楼','选座听课',GraduationCap],['library','图书馆','借书阅读',BookOpen],['gallery','湖畔长廊','坐看湖景',Trees],['youth','五四主题雕塑','不负青春',Landmark]] as const).map(([id,title,text,Icon])=>
         <button data-go={id} onClick={()=>go(id)} key={id}><Icon/><span>{title}<small>{text}</small></span><ChevronRight/></button>)}
     </div>}
     {panel==='actions'&&<div className={'gestures '+(allowActions?'attached':'')} role="group" aria-label="人物动作">
@@ -123,12 +136,12 @@ export function CampusLife({life,go,allowActions,perform}:{life:Activities,go:(i
       </header>
       <div className="leaf-track" aria-hidden="true">{Array.from({length:count},(_,i)=><i key={i} data-filled={i<=leaf}/>)}</div>
       <h3>{hall?current.title:borrowed.title}</h3>
-      <p aria-live="polite">{hall?current.text:borrowed.pages[page]}</p>
+      {hall?<Explain key={slide} slide={slide} turn={turn}/>:<>
+      <p aria-live="polite">{borrowed.pages[page]}</p>
       <footer>
-        {hall&&<Narrate key={slide} text={current.text}/>}
         <button data-back aria-label="上一页" disabled={!leaf} onClick={()=>turn(leaf-1)}><ChevronLeft/></button>
         <button data-next aria-label="下一页" disabled={leaf===count-1} onClick={()=>turn(leaf+1)}><ChevronRight/></button>
-      </footer>
+      </footer></>}
     </section>:null}
     {context&&!panel&&<div className="context-bar" role="group" data-anchor={context} aria-label={label}>
       <button className="primary" data-interact data-tip={label} aria-label={label+' (E)'} aria-keyshortcuts="E" onClick={()=>interact(context)}>

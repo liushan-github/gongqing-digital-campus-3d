@@ -1,3 +1,4 @@
+import {site as memorial,artCentre} from './memorialSite'
 import {film} from './film'
 import maleShadow from '../model/tripo/male/reflection.bin?url&inline'
 import femaleShadow from '../model/tripo/female/reflection.bin?url&inline'
@@ -20,7 +21,7 @@ import {irradiance,reservoir,walkerShadow} from './lighting'
 import {createPrecipitationState} from './precipitationState'
 import {loadWalker,speeds,type Student,type StudentAction} from './walker'
 
-export type View={context:string,study:Study,onNear:(zone:string)=>void,onInteract:(zone:string)=>void,onActor:()=>void,climate:Climate,student:Student,onShown:(id:Student)=>void,layer:Layer,active?:Site,focus:(site?:Site)=>void,mode:Mode,holo:boolean,paused:boolean,labels:boolean}
+export type View={places:import('./simulation').Sample['places'],context:string,study:Study,onNear:(zone:string)=>void,onInteract:(zone:string)=>void,onActor:()=>void,climate:Climate,student:Student,onShown:(id:Student)=>void,layer:Layer,active?:Site,focus:(site?:Site)=>void,mode:Mode,holo:boolean,paused:boolean,labels:boolean}
 const {sin,cos,atan2,PI}=Math
 const clamp=T.MathUtils.clamp
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -102,6 +103,13 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   u.lightAtlas.value=irradiance(campus)
   const water=reservoir(renderer,world,sky,fx)
   const actorShadow=walkerShadow(renderer,world,sun,fx)
+  let lensMode='',focusDistance=4
+  function focusPull(kind:string,metres:number,dt:number){
+    if(kind!==lensMode||reduced)focusDistance=metres
+    else focusDistance+=(metres-focusDistance)*(1-Math.exp(-dt*5.8))
+    lensMode=kind
+    return focusDistance
+  }
   const optics=film(renderer,el),windows=roomReflection(renderer)
   // One live perspective for every camera. The poster is used only if WebGL fails.
   Promise.all([
@@ -124,6 +132,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
   const dot=el.parentElement!.querySelector<SVGGElement>('.map-person')!
   const bindings=new AbortController()
   const keys=new Set<string>(),motion=new T.Vector3(),player=new T.Vector3(-2.4,.09,95)
+  let previousValues:View['places']|undefined
   let mode:Mode='orbit',prev:Site|undefined,prevLayer:Layer='overview'
   const lookDelta=new T.Vector2()
   // The rig follows ground elevation and user input, never the gait cycle.
@@ -171,7 +180,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     loadWalker(renderer,id,id==='male'?maleShadow:femaleShadow).then(w=>{
       if(closed){w.dispose();release(w.body);return}
       w.body.traverse(part=>part.layers.enable(6))
-      if(id==='male')interior.teacher(w.body)
+      if(id==='female')interior.teacher(w.body)
       visitors.set(id,w)
       dirty=true
     }).catch(e=>{
@@ -246,6 +255,12 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       if(mode==='fly'||u.ice.value<.90)return
       if(campus.terrain(player.x,player.z).map==='water')return shore()
       player.set(-112,.02,91);facing=.28;pitch=.13;heading=PI-facing;portrait=false
+      return
+    }
+    if(id==='youth'){
+      player.set(memorial.viewX,mode==='fly'?2.28:.12,memorial.viewZ)
+      facing=memorial.heading;pitch=mode==='fly'?.018:mode==='third'?.018:.086
+      heading=PI-facing;portrait=false;dirty=true
       return
     }
     if(id==='gallery'){
@@ -590,7 +605,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     // Keep the drawing buffer fixed while rotating. Reallocating it in the
     // middle of a drag caused a conspicuous edge/texture jump.
     if(drag.size&&mode!=='orbit')return
-    const travelling=mode!=='orbit'&&!room&&moving
+    const travelling=mode!=='orbit'&&moving
     stillTime=travelling?0:stillTime+dt
     travelTime=travelling?travelTime+dt:0
     if(travelling&&dt<.13)frameMean+=.075*(dt-frameMean)
@@ -659,8 +674,12 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
     else pendingAction=undefined
     shadow.visible=mode==='third'&&!!walker
     const layerChange=s.layer!==prevLayer
+    if(layerChange||previousValues!==s.places){
+      previousValues=s.places
+      fx.setLayer(s.layer,s.places)
+    }
     if(layerChange){
-      prevLayer=s.layer;fx.setLayer(s.layer)
+      prevLayer=s.layer
       if(mode==='orbit'&&!s.active)home()
       dirty=true
     }
@@ -713,6 +732,7 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       u.home.value=0
     }
     budget(wallTime)
+    optics.trackPan(mode!=='orbit'&&drag.size>0,t)
     // The previous 14 cm orbit near plane quantised two adjacent paving
     // levels to the same depth hundreds of metres away. Stay below the eye
     // clearance above the tallest structure, also during low-altitude pans.
@@ -807,9 +827,16 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       renderer.shadowMap.needsUpdate=refreshSun
     }
     el.dataset.projectionTris=String(projection?.projectionTris??0)
+    // Ease focus between the foreground waterline, a car-length subject
+    // distance and the distant avenue. The camera itself stays on the rig.
+    const bank=player.x< -54&&player.x> -69&&player.z> -21&&player.z<153
+    const reading=readingBefore&&sitting>=0
+    const artDistance=Math.hypot(artCentre[0]-camera.position.x,artCentre[1]-camera.position.z)
+    const art=artDistance<16&&((artCentre[0]-camera.position.x)*sin(facing)-(artCentre[1]-camera.position.z)*cos(facing))>artDistance*.78
     const metres=mode==='third'?Math.max(.55,Math.hypot(camera.position.x-player.x,camera.position.z-player.z)):
-        mode==='orbit'?distance:readingBefore&&sitting>=0?.52:18
-      optics.render(world,camera,metres,mode==='third'?(portrait?7.8:4.5):mode==='first'?2.4:0,
+      mode==='orbit'?distance:reading?.52:art?Math.max(1,artDistance):bank&&pitch<-.12?3.35:pitch<-.09?5.5:15
+    const iris=mode==='third'?(portrait?7.8:4.5):mode==='first'?(reading?2.75:bank?5.1:3.7):mode==='fly'?2.2:0
+    optics.render(world,camera,focusPull(mode,metres,dt),iris,
         !s.holo&&u.hologram.value<.002&&s.layer==='overview')
     }else{
       el.dataset.skate='false'
@@ -819,8 +846,9 @@ export function createWorld(el:HTMLDivElement,state:()=>View,onFailure:()=>void)
       indoorSun(roomScene,u.clockSec.value)
       windows.update(roomScene,camera,room==='library',u.clockSec.value)
       const reading=sitting>=0&&readingBefore
-      const subject=mode==='third'?Math.max(.52,Math.hypot(camera.position.x-player.x,camera.position.z-player.z)):reading?.52:6
-      optics.render(roomScene,camera,room==='hall'&&sitting>=0?8:subject,reading?2.75:5.1)
+      const subject=mode==='third'?Math.max(.52,Math.hypot(camera.position.x-player.x,camera.position.z-player.z)):reading?.52:room==='library'?(pitch<-.23?1.6:2.65):6
+      const focus=room==='hall'&&sitting>=0?8:subject
+      optics.render(roomScene,camera,focusPull(room+mode,focus,dt),reading?2.75:5.1)
     }
     if(mode==='third'&&walker){
       point.copy(player);point.y+=sitting>=0?.97:1.04+walker.lift();point.project(camera)

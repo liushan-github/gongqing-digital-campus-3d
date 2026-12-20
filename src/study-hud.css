@@ -75,3 +75,5 @@
 .stage .study-card button:not(:disabled):is(:hover,:focus-visible){
   background:linear-gradient(120deg,#127773,#145560);box-shadow:inset 0 0 0 1px #a3ffe0;color:white;
 }
+.study-card.lecture p span{transition:color .18s}
+.study-card.lecture p [data-spoken=true]{color:#8bffdb}

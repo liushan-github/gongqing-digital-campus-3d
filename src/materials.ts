@@ -1,3 +1,4 @@
+import {site,c as bedCos,s as bedSin} from './memorialSite'
 import {terrainTexture,waterField} from './groundwater'
 import {botanicalLight} from './botany'
 import {analysisComposite} from './analytics'
@@ -34,6 +35,9 @@ uniform vec2 trackCentre;
 uniform sampler2D analysisField;
 uniform mat4 mirrorVP;
 uniform sampler2D mirrorMap;
+#ifdef LAKE
+uniform sampler2D shoreMap;
+#endif
 ${waterField}
 float hash21(vec2 uv){
   vec3 h=fract(vec3(uv.xyx)*.1031);
@@ -159,13 +163,48 @@ const lighting=`
     float bank=min(min(-61.-wp.x,wp.x+255.),min(wp.z+20.5,152.5-wp.z));
     float veins=breeze(wp.xz*.118)+.54*breeze(wp.xz*.41);
     float frozen=max(smoothstep(.82,.90,ice),smoothstep(-.054,.046,ice-.05-.94*bank/86.+veins*.136)*smoothstep(.0,.08,ice));
-    vec2 uv=coord.xy/coord.w*.5+.5+vec2(.006*sweep,.023*ripple)*(1.-frozen)*(.86+.48*rain);
+    // The actual stone and stem footprints anchor the contact shadow and
+    // outgoing capillary rings. Keep the reflection attached at the waterline.
+    vec2 shoreUV=vec2((-61.-wp.x)/3.2,(wp.z+20.5)/173.);
+    float bankAA=length(fwidth(wp.xz));
+    float closeBank=(1.-smoothstep(.014,.075,bankAA))*(1.-smoothstep(6.,16.,-61.-wp.x));
+    vec2 imprintBank=vec2(0.);
+    float capillary=0.,wavelet=0.;
+    if(closeBank>.001&&frozen<.999){
+      imprintBank=texture2D(shoreMap,clamp(shoreUV,.001,.999)).rg*(1.-smoothstep(.88,1.,shoreUV.x));
+      float crestBank=max(imprintBank.r,imprintBank.g);
+      vec2 brushBank=wp.xz+vec2(.084*sweep,.16*ripple);
+      vec2 skewA=mat2(.92,.39,-.39,.92)*brushBank;
+      vec2 skewB=mat2(.58,-.815,.815,.58)*brushBank;
+      float slopeBank=breeze(skewA*vec2(13.,35.)+shift*2.);
+      float crossBank=breeze(skewB*vec2(9.,21.)-shift*2.6);
+      float stroke=sin(brushBank.x*54.+brushBank.y*6.+8.*crossBank+clockSec*(1.6+wind));
+      capillary=(.46*slopeBank+.43*crossBank+.11*stroke)*closeBank;
+      wavelet=sin((1.-crestBank)*19.-clockSec*3.6+2.3*slopeBank)*smoothstep(.02,.74,crestBank)*closeBank;
+    }
+    float contactBank=max(imprintBank.x,imprintBank.y)*closeBank;
+    vec2 warpBank=vec2(.006*sweep,.014*ripple)+vec2(.007,-.009)*capillary;
+    warpBank*=1.-.81*contactBank;
+    vec2 uv=coord.xy/coord.w*.5+.5+warpBank*(1.-frozen)*(.72+.66*wind);
     vec3 reflected=texture2D(mirrorMap,clamp(uv,.002,.998)).rgb;
     float fresnel=pow(1.-max(V.y,0.),3.);
     float rim=bank;
     vec3 depth=mix(vec3(.044,.083,.068),vec3(.007,.038,.060),smoothstep(0.,5.,rim));
     outgoingLight=mix(depth,reflected*vec3(.21,.37,.49),.23+fresnel*.59+.074*ripple);
-    outgoingLight+=vec3(.08,.13,.19)*smoothstep(.44,.83,ripple);
+    // Break broad sky streaks into short, view-dependent glints. Below
+    // grazing angles the shallow green water and dark stems remain visible.
+    float sheenBank=smoothstep(.46,.91,ripple+.57*capillary);
+    outgoingLight+=vec3(.043,.069,.086)*sheenBank*(1.-.83*closeBank);
+    if(closeBank>.001){
+      float sparkleBank=smoothstep(.19,.62,capillary+.28*ripple+.18*wavelet);
+      float brokenSky=clamp(.37+.42*fresnel+.33*capillary+.19*ripple+.057*wavelet,.13,.92);
+      vec3 shallow=mix(vec3(.032,.061,.034),vec3(.005,.054,.056),smoothstep(.5,3.2,rim));
+      vec3 localWater=mix(shallow,reflected*vec3(.135,.259,.265),brokenSky);
+      localWater*=1.-.57*contactBank;
+      localWater+=vec3(.08,.107,.104)*sparkleBank*(.49+.33*wind);
+      localWater+=vec3(.032,.045,.039)*max(0.,wavelet)*max(0.,capillary+.51);
+      outgoingLight=mix(outgoingLight,localWater,closeBank);
+    }
     outgoingLight*=.58+.42*smoothstep(0.,1.6,rim);
     outgoingLight*=.18+.82*daylight;
     if(frozen>.001){
@@ -193,7 +232,7 @@ export function makeFX(){
     clockSec:{value:0},age:{value:9},hit:{value:new T.Vector3()},home:{value:1},
     avatar:{value:0},silhouette:{value:null as T.Texture|null},shadowVP:{value:new T.Matrix4()},
     hologram:{value:0},layerID:{value:0},lightAtlas:{value:null as T.Texture|null},
-    mirrorMap:{value:null as T.Texture|null},mirrorVP:{value:new T.Matrix4()},
+    mirrorMap:{value:null as T.Texture|null},shoreMap:{value:null as T.Texture|null},mirrorVP:{value:new T.Matrix4()},
     region:{value:sites.map(s=>new T.Vector4(s.x,s.z,s.radius,0))}}
   function prepare<M extends T.MeshLambertMaterial|T.MeshStandardMaterial>(m:M,surface=0,name=''):M{
     const page=name||m.map?.name.replace('-diffuse','')||''
@@ -228,6 +267,20 @@ export function makeFX(){
           .replace('#include <begin_vertex>','#include <begin_vertex>\nwindowSeed=paneStyle;')
       }
       shader.fragmentShader='#define '+type+'\n'+declarations+shader.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          #ifdef LAWN
+          vec2 lawnUV=vCampus.xz-vec2(${site.x.toFixed(3)},${site.z.toFixed(3)});
+          vec2 axis=vec2(${bedCos.toFixed(7)},${bedSin.toFixed(7)});
+          vec2 bed=vec2(dot(lawnUV,axis),dot(lawnUV,vec2(-axis.y,axis.x))-1.66);
+          if(abs(bed.x)<5.35 && abs(bed.y)<2.1){
+            float runners=.26*sin(bed.x*2.53)+.39*cos(bed.x*.81);
+            float grain=hash21(floor(vCampus.xz*38.));
+            float edge=max(abs(bed.x)-4.96,max(-bed.y-.96,bed.y-.84-runners*.62));
+            float cover=1.-smoothstep(-.17,.32,edge+.18*(grain-.5));
+            diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.57,.31,.19)*(.62+grain*.82),cover);
+          }
+          #endif
+        `)
         .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+finishRoughness)
         .replace('#include <opaque_fragment>',lighting+'\n#include <opaque_fragment>')
         .replace('#include <fog_fragment>','#include <fog_fragment>\n'+composite)
@@ -235,10 +288,10 @@ export function makeFX(){
     m.customProgramCacheKey=()=>'campus-v4-'+type
     return m
   }
-  function setLayer(layer:Layer){
+  function setLayer(layer:Layer,places:readonly {people:number,energy:number}[]=sites){
     u.layerID.value=layer==='overview'?0:layer==='people'?1:2
-    const k=layer==='energy'?'energy':'people',max=Math.max(...sites.map(s=>s[k]))
-    for(const [i,s] of sites.entries())u.region.value[i].w=s[k]/max
+    const k=layer==='energy'?'energy':'people',max=Math.max(...places.map(s=>s[k]))
+    for(const [i,s] of places.entries())u.region.value[i].w=s[k]/max
   }
   return {u,prepare,setLayer,click:(p:T.Vector3)=>{u.hit.value.copy(p);u.age.value=0}}
 }

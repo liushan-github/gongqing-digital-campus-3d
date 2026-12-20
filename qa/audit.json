@@ -1,6 +1,6 @@
 {
   "status": "通过",
-  "testedAt": "2026-12-20T11:19:59+08:00",
+  "testedAt": "2026-12-20T12:02:19+08:00",
   "timezone": "Asia/Shanghai",
   "checks": {
     "design": {
@@ -13,7 +13,7 @@
     "layout": {
       "status": "通过",
       "details": [
-        "布局与资源配置一致，共 8 个区块和 16 张场景纹理"
+        "布局与资源配置一致，共 8 个区块和 17 张场景纹理"
       ]
     },
     "scaffold": {
@@ -23,7 +23,7 @@
         "REPORT lockfile records the scaffold package",
         "REPORT scaffold App rendered in src/main.tsx",
         "REPORT defaultDashboardConfig imported from JSON src/config/generated/defaultDashboardConfig.generated.json",
-        "REPORT source files scanned=47 runtime imports=2",
+        "REPORT source files scanned=58 runtime imports=2",
         "PASS: @lius1314/visual-dashboard-scaffold is installed, configured, and rendered at runtime"
       ]
     },
@@ -31,8 +31,8 @@
       "status": "通过",
       "details": [
         "REPORT verified 7 library occurrences at 11c047c220a0bd3719a77659330d45bdb3a6f956",
-        "REPORT namespace=gongqing-campus-v1 prefix=gongqing-campus- folders=2 declared=16 resources=16 public=16",
-        "REPORT source files scanned=52 forbidden literals=0",
+        "REPORT namespace=gongqing-campus-v1 prefix=gongqing-campus- folders=3 declared=17 resources=17 public=17",
+        "REPORT source files scanned=63 forbidden literals=0",
         "PASS: scaffold image config, public files, resource IDs, and source literals audited"
       ]
     }

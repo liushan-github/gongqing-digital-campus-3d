@@ -1,3 +1,5 @@
+import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
+import cloudImage from '../model/environment/kloofendal_48d_partly_cloudy_puresky_2k.hdr?url'
 import {skyFragment,skyPaint} from './weather'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -20,15 +22,23 @@ export function vegetation(){
 }
 export function skyDome(fx:Effects){
   const skyTex=new T.TextureLoader().load(textureURL('dusk'))
+  // Wrap in the sampler, so screen-space LOD stays continuous across the seam.
+  skyTex.wrapS=T.RepeatWrapping
   skyTex.colorSpace=T.SRGBColorSpace
   const dome=new T.Mesh(new T.SphereGeometry(1180,80,48),new T.MeshBasicMaterial({map:skyTex,fog:false,color:0xd6e4ff,side:T.BackSide}))
+  // DataTextureLoader assigns its own default wrap after decoding.
+  const cloudMap=new HDRLoader().load(cloudImage,map=>{
+    map.wrapS=T.RepeatWrapping
+    map.needsUpdate=true
+  })
+  dome.material.addEventListener('dispose',()=>cloudMap.dispose())
   dome.scale.x=-1;dome.rotation.y=.8;dome.material.toneMapped=false
   // Draw only sky pixels left uncovered by opaque terrain and buildings.
   dome.renderOrder=9;dome.material.depthWrite=false
   // Only sample sky above the photographed horizon. Sky below the skyline
   // fades into aerial haze as the pilot climbs.
   dome.material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,fx.u)
+    Object.assign(shader.uniforms,fx.u,{cloudMap:{value:cloudMap}})
     shader.vertexShader='varying vec3 worldRay;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n worldRay=mat3(modelMatrix)*position;')
     shader.fragmentShader=skyFragment+shader.fragmentShader.replace('#include <map_fragment>',skyPaint)
   }
@@ -40,7 +50,7 @@ export function horizon(fx:Effects){
   // Three separate ridgelines, with valley folds and a blue haze that
   // increases with distance. Join both ends at the same periodic sample.
   for(let k=0;k<3;k++){
-    const seg=624,layers=14
+    const seg=1416,layers=8
     const ring=new T.PlaneGeometry(1,1,seg,layers)
     const v=ring.attributes.position
     const colors=new T.BufferAttribute(new Float32Array(v.count*3),3)
@@ -53,12 +63,12 @@ export function horizon(fx:Effects){
         const a=i*Math.PI*2/seg
         const s=(f:number)=>Math.sin(f*a+k*3.4+f*.41+t*3.5)
         const d=395+132*k+24*s(7)+j*9.5
-        const fold=8*s(16)+3.3*s(47)+1.65*s(92)+.85*s(151)+.7*s(257)
-        const height=21+k*19+12*s(5)+10*s(3)+fold
+        const fold=8*s(16)+3.3*s(47)+1.65*s(92)+.85*s(151)+.7*s(257)+.42*s(433)+.35*s(619)
+        const height=21+k*19+12*s(5)+10*s(3)+fold+.33*s(683)+.21*s(919)
         const point=j*(seg+1)+i
         v.setXYZ(point,d*Math.cos(a),-5+peak*height,d*Math.sin(a))
         const tint=low.clone().lerp(high,Math.max(0,.49*peak+.21*s(28)+.21*s(65)+.08*s(183)))
-        tint.lerp(fog,.14*k+.17*(1.-peak))
+        tint.multiplyScalar(.95+.075*s(73)+.058*s(197)+.061*s(419)).lerp(fog,.14*k+.17*(1.-peak))
         colors.setXYZ(point,tint.r,tint.g,tint.b)
       }
     }
@@ -117,7 +127,7 @@ function curlSprays(g:T.BufferGeometry,species:number){
     // few individual tufts toward daylight to break up horizontal rows.
     // Do not lower the pruned edge above pedestrian head height.
     const clearance=T.MathUtils.smoothstep(y,-.73,-.29)
-    const strength=(species===1?.109:.076)*flex*(.31+.69*rim)*clearance
+    const strength=(species===1?.128:.101)*flex*(.31+.69*rim)*clearance
     const joint=joints.get(wind.getY(i))
     const across=joint ? (x-joint.x)*Math.sin(phase)+(z-joint.z)*Math.cos(phase) : 0
     const roll=Math.tanh(7*across)

@@ -12,7 +12,7 @@ const scenes=[
 // Weather comparisons are also available in a source archive without Git history.
 if(spawnSync('git',['cat-file','-e',old+':qa/overview.png']).status===0){
   for(const [name,key] of [['总览','overview'],['长廊','gallery'],['人物','female-front'],['阅读','reading'],['图书馆','library-room'],['听课','lesson'],['教室','classroom'],['漫游','third']])
-    scenes.unshift([name,'old-'+key,key,'上一版','新版实时场景'])
+    scenes.unshift([name,'old-'+key,({overview:'dashboard-live',reading:'library-live','library-room':'library-entry',lesson:'lesson-voice'})[key]??key,'历史画面','实时场景'])
 }
 const sources={}
 for(const id of new Set(scenes.flatMap(s=>s.slice(1,3)))){

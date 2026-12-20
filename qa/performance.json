@@ -1,0 +1,54 @@
+{
+  "recording": false,
+  "sha256": "b4c68d9be7d85a63f32ee86809e43786f8550e3184d61beeb93c5df9eddb95d4",
+  "timeZone": "Asia/Shanghai",
+  "testedAt": "2026-12-20 12:01:29",
+  "status": "通过",
+  "clips": [
+    {
+      "id": "A",
+      "internalScale": "1",
+      "camera": "-0.953,1.645,4.806",
+      "focus": "2.650",
+      "pipeline": "hdr",
+      "bloom": "0.9",
+      "draw": "158,45,358706",
+      "fps": 31.8,
+      "p95ms": 49.9
+    },
+    {
+      "id": "B",
+      "internalScale": "1",
+      "camera": "-59.370,1.677,68.500",
+      "focus": "3.350",
+      "pipeline": "hdr",
+      "bloom": "0.9",
+      "draw": "442,121,1170900",
+      "fps": 31.63,
+      "p95ms": 49.6
+    },
+    {
+      "id": "C",
+      "internalScale": "0.84",
+      "camera": "80.477,1.697,161.767",
+      "focus": "5.500",
+      "pipeline": "hdr",
+      "bloom": "0.9",
+      "draw": "840,289,3117369",
+      "fps": 24.3,
+      "p95ms": 51.5
+    },
+    {
+      "id": "D",
+      "internalScale": "1",
+      "camera": "15.540,1.707,100.600",
+      "focus": "9.122",
+      "pipeline": "hdr",
+      "bloom": "0.9",
+      "draw": "1029,154,1706979",
+      "fps": 31.64,
+      "p95ms": 50
+    }
+  ],
+  "errors": []
+}

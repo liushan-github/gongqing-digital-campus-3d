@@ -253,7 +253,7 @@ export function filterSprays(shader:{vertexShader:string,fragmentShader:string})
     sprayOffset=fract(instanceMatrix[3].xz*vec2(.313,.439)+_wind.y*vec2(4.71,7.29));
   `)
   const atlas=T.ShaderChunk.map_fragment.replace(
-    'texture2D( map, vMapUv )','texture2D( map, vMapUv, .22 )')
+    'texture2D( map, vMapUv )','texture2D( map, vMapUv, -.14 )')
   shader.fragmentShader=vary+'#define GQ_BROADLEAF\n'+leafCoverage(shader.fragmentShader)
     .replace('#include <map_fragment>',atlas+/* glsl */`
       #ifdef USE_MAP
@@ -267,7 +267,10 @@ export function filterSprays(shader:{vertexShader:string,fragmentShader:string})
                          (1.-smoothstep(15.,38.,length(vViewPosition)));
         vec2 overlap=mat2(1.56,1.17,-1.17,1.56)*vMapUv+sprayOffset;
         float opening=1.-smoothstep(.14,.72,texture2D(map,overlap,.27).a);
-        float lacuna=leafDetail*(.14*leafCorner+opening*(.21+.46*leafBorder+.18*leafCorner));
+        // Feather atlas edges before they collapse into narrow silhouettes.
+        float blade=1.-smoothstep(.0,.32,abs(dot(normalize(vNormal),normalize(vViewPosition))));
+        float lacuna=leafDetail*(.20*leafCorner+opening*(.31+.49*leafBorder+.22*leafCorner));
+        lacuna+=blade*(.21+.19*opening)*(1.-smoothstep(19.,47.,length(vViewPosition)));
         diffuseColor.a*=1.-lacuna;
         diffuseColor.rgb*=1.+vec3(.46,.34,.09)*lacuna;
       #endif

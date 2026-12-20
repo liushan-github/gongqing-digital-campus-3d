@@ -9,7 +9,8 @@ import type {Climate} from './weather'
 import {flushSync} from 'react-dom'
 import {useEffect,useRef,useState} from 'react'
 import {MapPinned,UsersRound,Zap,Plus,Minus,RotateCw,LocateFixed,X,Pause,Play,Tags,ChevronRight,ScanLine,Footprints,Eye,Plane,UserRound,ArrowUp,ArrowLeft,ArrowRight,ArrowDown,ArrowUpFromLine,ArrowDownToLine,CornerUpLeft} from 'lucide-react'
-import {fmt,sites,type Site,type Layer,type Mode,total,power} from './data'
+import {fmt,sites,type Site,type Layer,type Mode} from './data'
+import {useFeed} from './simulation'
 import {createWorld,type View} from './engine'
 import type {Student} from './walker'
 import {textureURL} from './resources'
@@ -17,13 +18,10 @@ const layers=[['overview','校园总览',MapPinned],['people','场所人流',Use
 const modes=[['first','第一人称',Eye],['third','第三人称',UserRound],['fly','自由飞行',Plane]] as const
 const params=new URLSearchParams(location.search)
 const photo=textureURL('campus-poster')
-const metrics={
- overview:[[8462,'当前在校','人'],[126,'今日课程','门'],[8316,'一卡通消费','笔']],
- people:[[total(sites.map(s=>s.people)),'重点场所人数','人'],[sites.length,'监测场所','处'],[Math.max(...sites.map(s=>s.people)),'单处最高','人']],
- energy:[[total(power[0]),'全校今日用电','kWh'],[total(sites.map(s=>s.energy)),'重点场所用电','kWh'],[Math.max(...power[0]),'单时最高','kWh']]
-}
 type Props={active?:Site,focus:(s?:Site)=>void,layer:Layer,setLayer:(l:Layer)=>void}
 export function Scene({active,layer,focus,setLayer}:Props){
+  const {current}=useFeed()
+  const {metrics,values,places}=current
   const host=useRef<HTMLDivElement>(null),actions=useRef<ReturnType<typeof createWorld>|null>(null)
   const [mode,setMode]=useState<Mode>('orbit'),[labels,setLabels]=useState(true),[holo,setHolo]=useState(false)
   const [paused,setPaused]=useState(matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -37,7 +35,7 @@ export function Scene({active,layer,focus,setLayer}:Props){
   const life=useActivities()
   const {panel,setPanel,toggle,study,seated,travel,interact,context,setNear}=life
   const {room}=study
-  const view:View={context,mode,labels,holo,paused,layer,active,focus,student,onShown,climate,study,onNear:setNear,onInteract:interact,onActor:()=>toggle('actions')}
+  const view:View={places,context,mode,labels,holo,paused,layer,active,focus,student,onShown,climate,study,onNear:setNear,onInteract:interact,onActor:()=>toggle('actions')}
   const state=useRef<View>(view)
   state.current=view
   useEffect(()=>{
@@ -53,10 +51,10 @@ export function Scene({active,layer,focus,setLayer}:Props){
     if(next==='orbit')travel(null)
     setPanel('');focus(undefined);setMode(next)
   }
-  function go(id:Room|'gallery'){
+  function go(id:Room|'gallery'|'youth'){
     if(mode==='orbit'||mode==='fly')changeMode('third')
     focus(undefined);setPanel('')
-    if(id==='gallery')jump('gallery')
+    if(id==='gallery'||id==='youth')jump(id)
     else travel(id)
   }
   useEffect(()=>{
@@ -121,7 +119,7 @@ export function Scene({active,layer,focus,setLayer}:Props){
   function switchLayer(l:Layer){setPanel('');focus(undefined);setLayer(l);setLabels(true);actions.current?.reset()}
   function jump(id:string){
     if(!id)return
-    const place=id==='ice'?(host.current?.dataset.surface==='water'?'shore':'ice'):id==='gallery'?id:'site-'+id
+    const place=id==='ice'?(host.current?.dataset.surface==='water'?'shore':'ice'):id==='gallery'||id==='youth'?id:'site-'+id
     setTrip({id:place})
     setPanel('');actions.current?.teleport(id);focus(undefined)
   }
@@ -142,17 +140,17 @@ export function Scene({active,layer,focus,setLayer}:Props){
       {metrics[layer].map(([n,label,unit])=><div key={label}><span>{label}</span><strong>{fmt(+n)}</strong><small>{unit}</small></div>)}
     </div>
     {!failed&&sites.map(s=><button key={s.id} onClick={()=>actions.current?.select(s)} aria-pressed={active===s} data-place={s.id} className={'pin '+layer}>
-      {layer==='overview'&&!active?s.label:s.name}{layer!=='overview'&&<b>{fmt(s[layer])} {layer==='people'?'人':'kWh'}</b>}
+      {layer==='overview'&&!active?s.label:s.name}{layer!=='overview'&&<b>{fmt(values(s)[layer])} {layer==='people'?'人':'kWh'}</b>}
     </button>)}
     {active&&<div className="detail" role="region" aria-label="场所详情">
       <div><strong>{active.name}</strong><span>{active.use}</span><p>{active.note}</p></div>
-      <div><span>当前人数</span><b>{fmt(active.people)} <small>人</small></b></div>
-      <div><span>今日用电</span><b>{fmt(active.energy)} <small>kWh</small></b></div>
+      <div><span>当前人数</span><b>{fmt(values(active).people)} <small>人</small></b></div>
+      <div><span>今日用电</span><b>{fmt(values(active).energy)} <small>kWh</small></b></div>
       {!failed&&!seated&&(active.id==='library'||active.id==='hall')&&<button className="primary" onClick={()=>go(active.id as Room)}>{active.id==='hall'?'进入教室':'进入图书馆'}</button>}
       <button aria-label="关闭详情" onClick={()=>focus(undefined)}><X size={21}/></button>
     </div>}
     {!roaming&&<>
-      {layer!=='overview'&&!active&&!failed&&<div className="legend"><i/>{layer==='people'?'人流热力':'用电管网'} <span>{fmt(Math.min(...sites.map(s=>s[layer])))}</span> <b/> {fmt(Math.max(...sites.map(s=>s[layer])))} {layer==='people'?'人':'kWh'}</div>}
+      {layer!=='overview'&&!active&&!failed&&<div className="legend"><i/>{layer==='people'?'人流热力':'用电管网'} <span>{fmt(Math.min(...places.map(s=>s[layer])))}</span> <b/> {fmt(Math.max(...places.map(s=>s[layer])))} {layer==='people'?'人':'kWh'}</div>}
       <div className="scene-rail">
         {!failed&&<div className="enter"><button className="mode-toggle" data-tip="进入人物漫游" aria-keyshortcuts="V" onClick={()=>changeMode('third')}><Footprints/>人物漫游</button></div>}
         <nav className="layers" aria-label="场景图层">{layers.map(([id,name,Icon])=><button key={id} data-tip={id==='overview'?'查看校园总览':id==='people'?'查看场所人流热力图':'查看楼宇用电管网'} aria-pressed={id===layer} onClick={()=>switchLayer(id)}><Icon/>{name}</button>)}</nav>

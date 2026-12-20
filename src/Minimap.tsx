@@ -218,6 +218,7 @@ export function Minimap({onVisit}:{onVisit:(id:string)=>void}){
         onChange={e=>{visit(e.currentTarget.value);e.currentTarget.blur()}}>
         <option value="" disabled>快速到达</option>
         {sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+        <option value="youth">五四主题雕塑</option>
       </select>
       <ChevronDown size={18}/>
     </div>

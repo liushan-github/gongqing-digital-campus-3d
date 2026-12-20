@@ -165,6 +165,18 @@ function daylight(m:T.MeshStandardMaterial,library:boolean,kind:Kind='plain'){
         diffuseColor.rgb+=vec3(.068,.074,.081)*scuff;
       `)
     }
+    if(kind==='bindings'&&library){
+      s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        // Each atlas tile is either a matte binding or laminated jacket.
+        vec2 pagePixel=vec2(vMapUv.x,1.-vMapUv.y)*vec2(2048.,2240.);
+        float edition=floor(pagePixel.x/32.)+floor(pagePixel.y/224.)*31.;
+        float lacquer=fract(edition*.618);
+        roughnessFactor=.37+.41*lacquer;
+        float printLuma=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(printLuma),.14);
+      `)
+    }
     if(kind==='wood'){
       s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
@@ -187,12 +199,16 @@ function daylight(m:T.MeshStandardMaterial,library:boolean,kind:Kind='plain'){
       float edgeZ=1.-smoothstep(-.01,.48,roomDist.y);
       float edgeY=1.-smoothstep(-.01,.52,min(qRoom.y,roomCeiling));
       float roomAO=1.-.27*max(edgeX*edgeZ,max(edgeX,edgeZ)*edgeY);
-      float daylightGain=${library?'1.14-.36*smoothstep(-4.2,5.8,qRoom.z)':'1.20-.52*smoothstep(-5.7,6.,qRoom.x)'};
+      float daylightGain=${library?'1.10-.48*smoothstep(-4.2,5.8,qRoom.z)':'1.20-.52*smoothstep(-5.7,6.,qRoom.x)'};
       ${kind==='bindings'?`
         // The top of each spine sits below the next shelf.
         float shelfV=fract((qRoom.y-.126)/.322);
         float lip=1.-smoothstep(.50,.997,shelfV);
-        float shelfShadow=.39+.61*smoothstep(.008,.24,shelfV)*lip;
+        float shelfShadow=(.58+.42*smoothstep(.052,.092,shelfV))*(.51+.49*lip);
+        // Ambient occlusion increases behind the 32 cm front lip. It follows
+        // the actual setback of each volume, including recessed paperbacks.
+        float faceDepth=abs(qRoom.x)>4.?5.95-abs(qRoom.x):abs(abs(qRoom.x)-2.27);
+        shelfShadow*=mix(.49,1.,smoothstep(.08,.282,faceDepth));
         float stackMask=1.-smoothstep(2.02,2.11,qRoom.y);
         stackMask*=step(.67,qRoom.z)*step(qRoom.z,5.07);
         stackMask*=max(step(5.51,abs(qRoom.x)),1.-smoothstep(.32,.39,abs(abs(qRoom.x)-2.27)));
@@ -200,6 +216,26 @@ function daylight(m:T.MeshStandardMaterial,library:boolean,kind:Kind='plain'){
         roomAO*=shadeSpine;
         reflectedLight.directDiffuse*=shadeSpine;
         totalEmissiveRadiance*=shadeSpine*.65;
+      `:''}
+      ${library?`
+        // Cabinet toe kicks and the window reveals block the broad sky
+        // hemisphere. Keep the centre aisle open to the rear windows.
+        vec2 nearestBay=abs(abs(qRoom.xz-vec2(0.,2.875))-vec2(2.27,1.125));
+        float toShelf=length(max(nearestBay-vec2(.329,1.071),vec2(0.)));
+        float alcove=1.-smoothstep(0.,.95,toShelf);
+        roomAO*=1.-.46*alcove*(1.-smoothstep(0.,.8,qRoom.y));
+        float jamb=min(roomDist.x,roomDist.y);
+        roomAO*=1.-.19*(1.-smoothstep(.0,.39,jamb))*(1.-smoothstep(2.7,3.8,qRoom.y));
+        float shadeSide=smoothstep(-1.4,2.4,qRoom.z)*(1.-smoothstep(2.36,3.42,qRoom.y));
+        reflectedLight.directDiffuse*=mix(vec3(1.),vec3(.73,.67,.57),shadeSide);
+        // The western window transmits a warmer key. Model the slow loss
+        // of direct sun through the outer canopy in the aperture plane.
+        vec2 westUV=qRoom.zy-(qRoom.x+6.08)*vec2(.4294,-.4824);
+        float canopy=.5+.22*sin(4.21*westUV.x+3.85*westUV.y)+
+          .17*sin(6.81*westUV.x-7.12*westUV.y)+.1*cos(11.14*westUV.y+4.25*westUV.x);
+        float leafShade=smoothstep(.53,.86,canopy)*(1.-smoothstep(-1.,1.,westUV.x));
+        reflectedLight.directDiffuse*=1.-.24*leafShade;
+        reflectedLight.directSpecular*=1.-.4*leafShade;
       `:''}
       ${kind==='tile'?'roomAO*=.98;':'roomAO*=.72+.28*smoothstep(.02,.69,qRoom.y);'}
       float windowFill=${library?
@@ -222,20 +258,42 @@ function daylight(m:T.MeshStandardMaterial,library:boolean,kind:Kind='plain'){
         bounced*=1.-.46*underDesk;
         reflectedLight.directDiffuse*=1.-.21*underDesk;
       `:''}
+      ${library&&kind==='tile'?`
+        // Look up the aisle-facing stack and rear window in the reflection
+        // direction. Broaden the footprint with distance on polished stone.
+        vec3 bounceRay=reflect(normalize(qRoom-cameraPosition),vec3(0.,1.,0.));
+        float travel=(1.94-sign(bounceRay.x)*qRoom.x)/max(.001,abs(bounceRay.x));
+        vec3 cabHit=qRoom+travel*bounceRay;
+        float spread=.065+.105*max(travel,0.);
+        float edgeStack=max(abs(cabHit.z-2.875)-2.19,abs(cabHit.y-1.11)-1.09);
+        float stackBlur=(1.-smoothstep(-spread,spread,edgeStack))*
+          (1.-smoothstep(1.91,1.945,abs(qRoom.x)))*(1.-smoothstep(2.8,6.,travel));
+        float rim=pow(1.-abs(bounceRay.y),2.);
+        float polished=(1.-carpet)*(1.-grout);
+        bounced*=1.-stackBlur*polished*vec3(.19,.24,.27);
+        reflectedLight.indirectSpecular*=1.-.74*stackBlur;
+        vec3 windowHit=qRoom+(qRoom.z+8.)/max(.005,-bounceRay.z)*bounceRay;
+        float reveal=max(abs(abs(windowHit.x)-4.09)-1.8,abs(windowHit.y-1.98)-1.21);
+        float skyWash=(1.-smoothstep(-.8,1.65,reveal))*step(bounceRay.z,0.);
+        reflectedLight.indirectSpecular+=polished*(.19+.81*rim)*
+          (vec3(.16,.11,.07)*stackBlur+vec3(.34,.43,.55)*skyWash*(1.-stackBlur));
+      `:''}
       reflectedLight.indirectDiffuse*=bounced;
       reflectedLight.indirectSpecular*=min(bounced,vec3(1.));
       ${library&&(kind==='wood'||kind==='bindings')?`
         // Eight brass reading lamps share the same cut-off and aperture.
         // Project their pools onto the actual desktop, not overlay planes.
-        vec2 lampDist=abs(abs(qRoom.xz-vec2(0.,-4.07))-vec2(3.438,1.62));
-        lampDist.x=abs(lampDist.x-.84);
+        vec2 fixture=vec2(sign(qRoom.x)*(abs(qRoom.x)>3.438?4.278:2.598),
+          qRoom.z< -4.184?-5.804:-2.564);
+        float lampAngle=.66*sin(dot(fixture,vec2(3.5,2.35)));
+        vec2 lampBase=qRoom.xz-fixture;
+        vec2 lampDist=lampBase-.114*vec2(sin(lampAngle),cos(lampAngle));
         float lobe=dot(lampDist,lampDist)*10.4;
         float desk=1.-smoothstep(.004,.028,abs(qRoom.y-.745));
         desk*=1.-smoothstep(-1.65,-1.44,qRoom.z);
-        vec2 lampBase=vec2(lampDist.x,abs(abs(qRoom.z+4.184)-1.62));
         float foot=smoothstep(.071,.113,length(lampBase));
         reflectedLight.indirectDiffuse*=mix(1.,foot,desk*.73);
-        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.03,.54,.19)*
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.27,.58,.18)*
           (desk*foot/(1.+lobe*lobe));
         // Warm strip lights under each shelf lip. Restrict the falloff to
         // the six bays, so the effect cannot follow the camera or player.
@@ -243,8 +301,19 @@ function daylight(m:T.MeshStandardMaterial,library:boolean,kind:Kind='plain'){
         float bay=1.-smoothstep(1.015,1.065,abs(abs(qRoom.z-2.875)-1.125));
         bay*=max(1.-smoothstep(.30,.39,bookEdge),smoothstep(5.53,5.64,abs(qRoom.x)));
         bay*=smoothstep(.125,.2,qRoom.y)*(1.-smoothstep(2.03,2.08,qRoom.y));
-        float heightBelow=(1.-fract((qRoom.y-.126)/.322));
-        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.31,.15,.06)*bay*exp(-5.1*heightBelow);
+        float heightBelow=1.-fract((qRoom.y-.126)/.322);
+        // The trim hides the light source. Keep the cut-off below the plank
+        // and interrupt the spill at the centre divider and end uprights.
+        float bayU=abs(abs(qRoom.z-2.875)-1.125);
+        float lens=smoothstep(.057,.128,heightBelow)*smoothstep(.017,.118,min(bayU,1.02-bayU));
+        float depthInBay=abs(qRoom.x)>4.?5.95-abs(qRoom.x):bookEdge;
+        lens*=1.-smoothstep(.279,.312,depthInBay);
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.72,.38,.157)*bay*lens*exp(-4.2*heightBelow);
+        ${kind==='wood'?`
+          float revealAO=bay*(1.-smoothstep(.017,.115,min(bayU,1.02-bayU)));
+          reflectedLight.indirectDiffuse*=1.-.38*revealAO;
+          reflectedLight.indirectSpecular*=1.-.44*bay;
+        `:''}
       `:''}
       ${!library&&kind==='wood'?`
         // Narrow spill from the projector on the front lectern.
@@ -313,8 +382,17 @@ export function interiorMaterials(scene:T.Scene,library:boolean){
         #include <roughnessmap_fragment>
         vec2 tileEdge=.5-abs(fract((roomPoint.xz+vec2(${library?'0.':'6.'},8.))/.8)-.5);
         float grout=1.-smoothstep(.003,.017+fwidth(roomPoint.x)*.6,min(tileEdge.x,tileEdge.y));
-        float carpet=(1.-smoothstep(.43,.65,diffuseColor.g)) * ${library?'1.':'0.'};
-        roughnessFactor=clamp(.38+.24*grout+carpet*.54,.32,.94);
+        ${library?`
+          vec2 matEdge=abs(vec2(abs(roomPoint.x)-3.13,roomPoint.z+3.70))-vec2(1.88,2.95);
+          float carpet=1.-smoothstep(-.006,.005,max(matEdge.x,matEdge.y));
+          // Local wear on the central walking line polishes the tile glaze.
+          float polish=1.-smoothstep(.0,1.53,abs(roomPoint.x));
+          float tileVariation=fract(dot(floor((roomPoint.xz+8.)/.8),vec2(.427,.271)));
+          roughnessFactor=clamp(.40-.105*polish+.065*tileVariation+.27*grout+carpet*.56,.286,.94);
+          diffuseColor.rgb*=1.-.16*grout*(1.-carpet);
+        `:`
+          roughnessFactor=clamp(.38+.24*grout,.32,.94);
+        `}
       `)
     }
     return m
@@ -353,7 +431,7 @@ export function windowTrees(scene:T.Scene,outdoor:T.Scene|undefined,library:bool
     })
     const flexible=!!o.geometry.getAttribute('_wind')
     surface.name=leaf?'窗外树冠 · 风偏与薄叶透射':'窗外树皮 · 细纹法线'
-    surface.customProgramCacheKey=()=>'window-canopy-'+flexible+'-'+leaf+'-'+index
+    surface.customProgramCacheKey=()=>'window-canopy-'+flexible+'-'+leaf+'-'+index+'-'+library
     surface.onBeforeCompile=s=>{
       s.uniforms.leafTime=clock
       const vary='varying vec3 canopyPoint;\n'
@@ -382,15 +460,26 @@ export function windowTrees(scene:T.Scene,outdoor:T.Scene|undefined,library:bool
           float expose=(.59+.34*upper+.28*dapple)*(.92+.21*layer);
           // Preserve the scanned cutout and vein pattern but mute the yellow
           // cast of the ginkgo in transmitted late-afternoon light.
+          ${library?`
+            float within=sin(8.2*canopyPoint.y+3.7*canopyPoint.x)*sin(7.9*canopyPoint.z-5.1*canopyPoint.y);
+            // Retain the fine venation where mip filtering would otherwise
+            // flatten each spray to its average colour behind the window.
+            float bladeTone=dot(diffuseColor.rgb,vec3(.22,.68,.10));
+            float veins=smoothstep(.052,.32,bladeTone);
+            expose*=(.95+.30*within)*(.69+.54*veins);
+          `:''}
           outgoingLight*=expose;
           outgoingLight+=diffuseColor.rgb*vec3(1.58,1.67,.76)*thin*expose;
           float green=dot(outgoingLight,vec3(.24,.68,.08));
           outgoingLight=mix(outgoingLight,green*vec3(.77,1.16,.63),${index?'.57':'.20'});
         `:''}
-        outgoingLight=mix(outgoingLight,vec3(.51,.67,.72),smoothstep(4.,20.,length(canopyPoint-cameraPosition))*.16);
+        outgoingLight=mix(outgoingLight,vec3(.51,.67,.72),smoothstep(4.,20.,length(canopyPoint-cameraPosition))*${library?'.045':'.16'});
         #include <opaque_fragment>
       `)
       if(leaf&&flexible)filterSprays(s)
+      if(leaf&&library){
+        s.fragmentShader=s.fragmentShader.replace('texture2D( map, vMapUv, -.14 )','texture2D( map, vMapUv, -.62 )')
+      }
     }
     const canopy=new T.InstancedMesh(o.geometry,surface,positions.length)
     canopy.name=leaf?'窗外枝叶':'窗外树干'
@@ -524,7 +613,7 @@ export function windowGlass(library:boolean){
         lampDelta.y=max(lampDelta.y,abs(hit.z)-5.52);
       `}
       float lampEdge=max(lampDelta.x,lampDelta.y);
-      float lampBlur=clamp(fwidth(lampEdge),.019,.11);
+      float lampBlur=clamp(1.1*fwidth(lampEdge),.025,.23);
       float glow=overhead*(1.-smoothstep(-lampBlur,lampBlur,lampEdge));
       vec2 grid=abs(fract(hit.xz/vec2(.6,1.2)+.5)-.5);
       mirror*=1.-overhead*.17*(1.-smoothstep(.005,.042,min(grid.x,grid.y)));
@@ -536,8 +625,17 @@ export function windowGlass(library:boolean){
         float margin=min(min(tc.x,tc.y),min(1.-tc.x,1.-tc.y));
         float weight=smoothstep(0.,.046,margin);
         vec3 roomLight=texture2D(livePane,clamp(tc,.002,.998)).rgb;
+        ${library?`
+          // Keep the reflected furniture from the live pass. Ceiling panels
+          // can be smaller than one mirror texel, so resolve their luminous
+          // area against the full-resolution sightline and the actual grid.
+          float ceiling=overhead*smoothstep(.035,.12,rayPane.y);
+          vec3 veil=min(roomLight,vec3(.63,.59,.53));
+          float scatter=1.-smoothstep(-.05,.24+lampBlur,lampEdge);
+          roomLight=mix(roomLight,veil+vec3(2.76,2.3,1.81)*(glow+.10*scatter),ceiling);
+        `:''}
         outgoingLight=mix(outgoingLight,roomLight*vec3(.83,.94,1.02),weight);
-        diffuseColor.a=mix(diffuseColor.a,.092+.62*pow(grazing,2.45),weight);
+        diffuseColor.a=mix(diffuseColor.a,${library?'.108+.075*glow':'.092'}+.62*pow(grazing,2.45),weight);
       }
       #include <opaque_fragment>
     `)

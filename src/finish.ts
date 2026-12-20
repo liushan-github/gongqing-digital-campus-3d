@@ -79,13 +79,18 @@ export const finishLight=/* glsl */`
         // With the room lights off, warm blinds are darker than the
         // reflected sky. Give each pane a different blind height and tint.
         float roomSide=fract(windowSeed*37.671);
-        float blindHeight=.86*pow(fract(windowSeed*4.3),1.65);
+        float occupied=step(.44,fract(windowSeed*7.31+roomSide));
+        float blindHeight=.96*pow(fract(windowSeed*4.3),1.18);
+        float sideFold=abs(fract(vMapUv.x+windowSeed)-.5);
+        float drape=smoothstep(.24,.30,sideFold)*step(.64,roomSide);
+        outgoingLight*=mix(.56,1.,occupied);
+        warm*=.22+.78*occupied;
         float filterPx=max(fwidth(vMapUv.y),.004);
         float shade=1.-smoothstep(blindHeight-filterPx,blindHeight+filterPx,vMapUv.y);
         float slats=.93+.07*cos(vMapUv.y*177.)*(1.-smoothstep(.008,.037,filterPx));
         vec3 blind=mix(vec3(.056,.065,.069),vec3(.177,.175,.151),roomSide)*slats;
         float frame=1.-smoothstep(.011,.042,abs(fract(vMapUv.x*6.+.5)-.5));
-        shade*=1.-frame;
+        shade=max(shade,drape)*(1.-frame);
         outgoingLight*=mix(vec3(.69,.80,.89),vec3(1.16,1.05,.88),windowSeed);
         outgoingLight*=1.-warm*daylight*(.39+.42*roomSide);
         outgoingLight=mix(outgoingLight,blind*(.09+.91*daylight),shade*.77);

@@ -2,35 +2,9 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import type {Effects} from './materials'
 import {paint,surface} from './surfaces'
+import {parkVehicles,parkingSurface,type ParkedCar} from './vehicles'
 
 type Solid = (x:number,z:number,w:number,d:number,h:number,id?:string)=>void
-type Level = [y:number,halfWidth:number,rear:number,nose:number]
-
-// Loft rounded horizontal sections. Extra rings keep the bumper lip, beltline
-// and car roof distinct without the triangle cost of subdivision surfaces.
-function shell(levels:Level[],radius:number){
-  const positions:number[]=[],indices:number[]=[]
-  for(const [y,w,a,b] of levels){
-    const n=positions.length/3
-    for(const [cx,cz,corner] of [[w-radius,b-radius,0],[w-radius,a+radius,1],[-w+radius,a+radius,2],[-w+radius,b-radius,3]]){
-      for(let j=0;j<=3;j++){
-        const angle=(corner+j/3)*Math.PI/2
-        positions.push(cx+Math.sin(angle)*radius,y,cz+Math.cos(angle)*radius)
-      }
-    }
-    if(n)for(let i=0;i<16;i++){
-      const p=n+i,q=n+(i+1)%16
-      indices.push(p-16,q-16,p,p,q-16,q)
-    }
-  }
-  const top=positions.length/3-16
-  for(let i=1;i<15;i++)indices.push(0,i+1,i,top,top+i,top+i+1)
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geo.setIndex(indices);geo.computeVertexNormals()
-  return geo
-}
-
 type Triple=[number,number,number]
 
 // Six broad faces, 12 eased edges and eight mitres. One axial normal per
@@ -118,7 +92,7 @@ export function buildStreet(world:T.Scene,fx:Effects,solid:Solid){
   const targets:T.Mesh[]=[]
   const parts:T.BufferGeometry[]=[],paving:T.BufferGeometry[]=[],labels:T.BufferGeometry[]=[]
   const local=new T.Object3D(),obj=new T.Object3D()
-  const half=Math.PI/2,steel='#30434b',chalk='#efeade'
+  const half=Math.PI/2,steel='#30434b'
   function origin(x:number,y:number,z:number,angle=0){
     local.position.set(x,y,z);local.rotation.y=angle;local.updateMatrix()
   }
@@ -132,7 +106,7 @@ export function buildStreet(world:T.Scene,fx:Effects,solid:Solid){
   }
   const boards:T.BufferGeometry[]=[]
   const fittings=new Map<string,{g:T.BufferGeometry,matrices:T.Matrix4[],colors:T.Color[]}>()
-  // Turned profiles are instanced by shape across cars, seats and columns.
+  // Turned profiles are instanced by shape across seats and columns.
   function fitting(key:string,shape:()=>T.BufferGeometry,c:string,x:number,y:number,z:number,w=1,h=1,d=1,rx=0,ry=0,rz=0){
     if(!fittings.has(key))fittings.set(key,{g:shape(),matrices:[],colors:[]})
     const b=fittings.get(key)!
@@ -155,58 +129,11 @@ export function buildStreet(world:T.Scene,fx:Effects,solid:Solid){
     const curve=new T.CatmullRomCurve3(path.map(([x,y,z])=>new T.Vector3(x,y,z)))
     part(new T.TubeGeometry(curve,9,r,6,false),c)
   }
-  function wheel(){
-    const components:T.BufferGeometry[]=[]
-    function section(g:T.BufferGeometry,c:string){
-      const colors=new Float32Array(g.attributes.position.count*3),tint=new T.Color(c)
-      for(let i=0;i<colors.length;i+=3)tint.toArray(colors,i)
-      components.push(g.deleteAttribute('uv').setAttribute('color',new T.BufferAttribute(colors,3)))
-    }
-    section(turned([[.21,-.09],[.303,-.088],[.327,-.052],[.327,.055],[.298,.09],[.226,.103],[.203,.088]],16),'#252a2c')
-    section(turned([[.212,.079],[.207,.111],[.184,.111],[.171,.087],[0,.087]],16),'#657376')
-    section(turned([[.062,.095],[.06,.125],[0,.125]],10),'#bdc4c1')
-    for(let i=0;i<5;i++){
-      const a=i*Math.PI*.4
-      const spoke=milled(.165,.024,.042,.005).rotateY(a+.13)
-      section(spoke.translate(.116*Math.cos(a),.114,-.116*Math.sin(a)),'#c2cacc')
-    }
-    return mergeGeometries(components)
-  }
-  // All facing offsets below are in the car's local frame, with +Z forward.
+  const fleet:ParkedCar[]=[]
   function car(x:number,z:number,yaw:number,style:number){
-    const paint=['#e2e1de','#284060','#909ea7','#96393a','#f3f1ea','#324344','#afa28d'][style%7]
-    const suv=style%3===1,roof=suv?1.61:1.42,tail=suv?-1.54:-1.09
-    origin(x,.052,z,yaw)
-    part(shell([[.17,.77,-2.17,2.16],[.24,.87,-2.24,2.22],[.34,.89,-2.25,2.25]],.26),'#263139')
-    part(shell([[.30,.86,-2.22,2.23],[.42,.90,-2.29,2.30],[.76,.91,-2.27,2.26],
-      [.83,.90,-2.26,2.22],[.92,.85,-2.22,1.76],[.98,.82,-2.15,1.11]],.28),paint)
-    part(shell([[.92,.867,-1.78,1.18],[1,.856,-1.71,1.10],[roof-.06,.715,tail-.08,.45],[roof,.70,tail,.36]],.21),'#253e4e')
-    part(shell([[roof-.035,.737,tail-.05,.42],[roof+.035,.698,tail+.035,.34],[roof+.072,.53,tail+.17,.21]],.22),paint)
-    if(suv)for(const s of [-1,1])box(steel,s*.58,roof+.085,-.62,.04,.055,1.41)
-    // Sloped A/B/C pillars, mirrors, door hardware and front/rear lighting.
-    for(const s of [-1,1]){
-      for(const [a,b,w,c] of [[1.01,.31,.069,paint],[-.16,-.17,.075,'#151f29'],[-1.57,tail+.08,.16,paint]] as const){
-        const dy=roof-.97
-        box(c,.791*s,(roof+.97)/2,(a+b)/2,.047,Math.hypot(b-a,dy,.146),w,
-          Math.atan2(b-a,Math.hypot(dy,.146)),0,Math.atan2(.146*s,dy))
-      }
-      box('#1e2b34',s*.884,1.029,.8,.17,.041,.065)
-      box(paint,s*.998,1.066,.79,.16,.104,.122,0,-s*.18)
-      box('#8399a4',s*.998,1.065,.724,.134,.075,.016,0,-s*.18)
-      for(const door of [-1.26,-.012])box('#aeb5b7',s*.911,.767,door,.022,.039,.169)
-      box('#b2c1bf',s*.899,.352,0,.02,.03,1.96)
-      box('#e2f4fa',s*.608,.733,2.248,.442,.122,.056,.16,s*.20)
-      box('#ca2831',s*.603,.778,-2.256,.473,.137,.06,0,-s*.18)
-      box('#ffb869',s*.803,.746,2.201,.071,.08,.037,0,s*.28)
-      for(const axle of [-1.425,1.425])fitting('五辐轮毂与轮胎',wheel,'#ffffff',s*.87,.327,axle,1,1,1,0,0,-s*half)
-    }
-    box('#142128',0,.514,2.283,1.18,.234,.042)
-    for(let i=0;i<3;i++)box('#5e7077',0,.45+i*.066,2.309,1.12,.012,.013)
-    for(const s of [-1,1]){
-      box(style%4===1?'#75ccb9':'#3d69a6',0,.582,s*(s>0?2.333:2.297),.432,.142,.036)
-      box('#dddfda',0,.771,s*2.272,.081,.052,.021)
-    }
-    solid(x,z,Math.abs(Math.sin(yaw))>.5?4.64:2.12,Math.abs(Math.sin(yaw))>.5?2.12:4.64,roof+.15)
+    fleet.push({x,z,yaw,style})
+    const cross=Math.abs(Math.sin(yaw))>.5
+    solid(x,z,cross?4.69:2.21,cross?2.21:4.69,style%3===1?1.84:1.62)
   }
   // Two through aisles connect to the surrounding streets. The lawn beneath
   // the paving sits at -0.1 m. Provide physical edges and walkable top faces.
@@ -229,14 +156,22 @@ export function buildStreet(world:T.Scene,fx:Effects,solid:Solid){
   pad(103.25,161.6,83.5,6.2)
   pad(82.5,155.75,27,5.5)
   function bays(x:number,z:number,yaw:number,count:number,gap:number,styles:number[]){
+    // Paint shares the asphalt draw call. Keep each roller pass in one
+    // plane and let the paving shader resolve chipped edges in metres.
+    function stripe(at:number,along:number,w:number,d:number){
+      const g=new T.PlaneGeometry(w,d).rotateX(-half).translate(at,.004,along)
+      g.applyMatrix4(local.matrix)
+      g.userData.stripe=true
+      paving.push(g)
+    }
     for(let i=0;i<=count;i++){
       const at=(i-count/2)*gap
       origin(x,.052,z,yaw)
-      box(chalk,at,.002,0,.079,.006,5.27)
-      box(chalk,at,.002,2.68,.48,.006,.087)
+      stripe(at,0,.079+.004*Math.sin(i*23),5.28)
+      stripe(at,2.68,.48+.028*Math.cos(i*8),.087)
       if(i===count)break
       const center=at+gap/2
-      box(chalk,center,.002,-2.68,gap-.004,.006,.083)
+      stripe(center,-2.68,gap-.004,.083)
       // Low chamfered stop with separate reflective bands and anchor heads.
       for(const s of [-1,1]){
         box('#edb951',center+.50*s,.058,-2.015,.28,.119,.185)
@@ -463,8 +398,10 @@ export function buildStreet(world:T.Scene,fx:Effects,solid:Solid){
     world.add(mesh)
     if(mesh.castShadow)targets.push(mesh)
   }
-  const asphalt=new T.MeshLambertMaterial({map:surface('road',1)})
-  batch('停车区路面',paving,asphalt,false)
+  targets.push(...parkVehicles(world,fx,fleet,milled))
+  const asphalt=parkingSurface(fleet,paving,surface('road',1),fx)
+  const lot=new T.Mesh(mergeGeometries(paving),asphalt)
+  lot.name='停车区路面';lot.receiveShadow=true;world.add(lot);targets.push(lot)
   const wayfinding=new T.MeshLambertMaterial({map:atlas,polygonOffset:true,polygonOffsetUnits:-1})
   batch('校园导视',labels,wayfinding,false)
   return {floors,targets}

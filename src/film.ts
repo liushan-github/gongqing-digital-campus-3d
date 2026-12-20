@@ -119,6 +119,16 @@ export function film(renderer:T.WebGLRenderer,host:HTMLElement){
   const tri=new T.Mesh(geometry,bright),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
   tri.frustumCulled=false
   const size=new T.Vector2()
+  // The camera is unchanged when the GPU budget tightens. Keep overlays
+  // native and choose a resolution once at the start of a slow pan.
+  let ema=22,lastTime=0,panScale=1,wasMoving=false
+  function trackPan(moving:boolean,ts:number){
+    if(ts>lastTime&&lastTime>0&&ts-lastTime<130)ema+=.083*(ts-lastTime-ema)
+    lastTime=ts
+    if(!moving)panScale=1
+    else if(!wasMoving&&ema>36)panScale=ema>48?.73:.84
+    wasMoving=moving
+  }
   function draw(mat:T.ShaderMaterial,rt:T.WebGLRenderTarget|null){
     tri.material=mat
     renderer.setRenderTarget(rt)
@@ -131,7 +141,10 @@ export function film(renderer:T.WebGLRenderer,host:HTMLElement){
       renderer.render(world,camera)
       return
     }
-    const {x:w,y:h}=renderer.getDrawingBufferSize(size)
+    renderer.getDrawingBufferSize(size)
+    const ratio=size.x>=1900?panScale:1
+    const w=Math.round(size.x*ratio),h=Math.round(size.y*ratio)
+    host.dataset.hdrScale=String(ratio)
     const qw=Math.ceil(w/4),qh=Math.ceil(h/4)
     scene.setSize(w,h);shine.setSize(qw,qh);tmp.setSize(qw,qh)
     host.dataset.pipeline='hdr'
@@ -157,5 +170,5 @@ export function film(renderer:T.WebGLRenderer,host:HTMLElement){
   function dispose(){
     for(const item of [geometry,scene,shine,tmp,bright,gaussian,present])item.dispose()
   }
-  return {render,dispose}
+  return {render,dispose,trackPan}
 }

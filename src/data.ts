@@ -1,4 +1,4 @@
-// Public facts only. All operational values are a synthetic teaching-day snapshot.
+// Public facts only. All operational values are a simulated teaching hour.
 export const college = {since:1985, acres:1014, departments:6, enrollment:'1万余'}
 export const sites = [
  {id:'hall',name:'第一教学楼',label:'教学楼群',x:99,z:119,alt:20,radius:39,people:1486,energy:2841,use:'公共教学',note:'教室 48 间 · 多媒体教室 36 间'},
@@ -20,7 +20,7 @@ export const classes = [
  {name:'公共教室',total:96,open:[82,68]}, {name:'实验实训室',total:40,open:[28,32]}, {name:'专业教室',total:32,open:[25,20]},
 ]
 export const seats=[['综合阅览区',412,512],['自习区',346,448],['电子阅览区',202,320]] as const
-export const services=[['校园网络',4812,'在线终端'],['一卡通',8316,'消费笔数'],['智慧门户',3150,'访问人次'],['图书借阅',628,'借阅册数']] as const
+export const services=[['校园网络',4812,'在线终端'],['图书馆',3216,'到馆人次'],['智慧门户',3150,'访问人次'],['图书借阅',628,'借阅册数']] as const
 export const power=[
  [410,372,355,348,388,482,762,986,1340,1490,1388,1200,1048,1150,1358,1470,1395,1478,1276],
  [385,330,327,320,340,440,654,850,1126,1286,1235,1140,982,1050,1234,1310,1392,1270,1170]

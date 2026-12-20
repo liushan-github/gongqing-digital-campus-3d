@@ -14,6 +14,7 @@ function destination(id:string):[string,typeof Building2]{
     case 'fly':return ['自由飞行',Plane]
     case 'hall':return ['第一教学楼 · 教室',GraduationCap]
     case 'library':return ['图书馆 · 阅览室',BookOpen]
+    case 'youth':return ['五四主题雕塑 · 不负青春',MapPinned]
     case 'gallery':return ['湖畔长廊',Trees]
     case 'outside':return ['返回校园',Trees]
     case 'ice':return ['湖面滑行',Snowflake]

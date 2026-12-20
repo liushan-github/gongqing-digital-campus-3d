@@ -102,6 +102,7 @@ export function precipitation(world:T.Scene,fx:Effects){
 }
 
 export const skyFragment=`
+  uniform sampler2D cloudMap;
   varying vec3 worldRay;
   uniform float daylight,clouds,sunset,clockSec;
   uniform vec3 sunDir;
@@ -112,20 +113,27 @@ export const skyFragment=`
 `
 export const skyPaint=`
   vec3 d=normalize(worldRay);
-  vec2 coord=vec2(fract(vMapUv.x+clockSec*.00032*(.1+clouds)),.537+max(0.,vMapUv.y-.5)*.89);
+  vec2 coord=vec2(vMapUv.x+clockSec*.00032*(.1+clouds),.537+max(0.,vMapUv.y-.5)*.89);
   vec3 photo=texture2D(map,coord).rgb;
   float l=dot(photo,vec3(.25,.67,.08));
   float above=smoothstep(-.16,.55,d.y);
   float alongSun=max(dot(d,sunDir),0.);
   vec3 sky=mix(vec3(.78,.87,.95),vec3(.12,.38,.78),above)*(.39+1.05*l);
   sky=mix(sky,photo*vec3(1.26,1.19,1.12),.54);
+  // Keep the high-frequency cloud detail from the linear panorama. The
+  // sun disk follows the same astronomical direction as the shadow pass.
+  vec3 cloud=texture2D(cloudMap,vec2(coord.x+.203,max(.505,vMapUv.y))).rgb;
+  float lum=dot(cloud,vec3(.213,.715,.072));
+  cloud*=min(1.,1.65/max(.001,lum));
+  vec3 daySky=mix(cloud*vec3(.75,.962,1.18),vec3(.51,.66,.81),.28*exp(-8.*max(0.,d.y)));
+  sky=mix(sky,daySky,.94*daylight*(1.-sunset*.92));
   sky=mix(sky,vec3(.34,.43,.52)*(.48+1.1*l),clouds);
   sky=mix(vec3(.014,.032,.085)*(.32+.68*l),sky,daylight);
   sky=mix(sky,vec3(1.,.379,.132),sunset*(.18+.58*pow(alongSun,4.))*(1.-above));
   float solar=pow(alongSun,24.)*.33+pow(alongSun,570.)*.66+smoothstep(.99978,.99993,alongSun)*2.;
   sky+=vec3(1.,.74,.47)*solar*daylight*(1.-clouds);
   if(daylight<.9){
-    vec2 v=coord*vec2(1580.,790.);
+    vec2 v=vMapUv*vec2(1580.,790.);
     float star=starNoise(floor(v));
     sky+=vec3(.69,.85,1.)*smoothstep(.997,1.,star)*(1.-smoothstep(.07,.52,length(fract(v)-.5)))*(1.-daylight)*(1.-clouds)*above;
   }

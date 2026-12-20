@@ -3,6 +3,7 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {facadeMaps} from './facades'
+import {shoreline} from './shoreline'
 import type {Effects} from './materials'
 import file from '../model/blender/campus.glb?url'
 import sky from '../model/environment/evening-field.hdr?url'
@@ -64,5 +65,6 @@ export async function architecture(fx:Effects,wall:Cladding,brick:Cladding){
     o.geometry.computeBoundingBox()
     targets.push(o)
   })
+  shoreline(scene,fx)
   return {scene,environment,targets}
 }

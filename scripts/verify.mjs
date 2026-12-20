@@ -172,7 +172,7 @@ async function move(key,axis,delta){
 
 test('离线单文件加载与三维渲染',async()=>{
   const loadStart=performance.now()
-  await page.goto(url)
+  await page.goto(url+'?snapshot')
   await ready()
   const loadMs=Math.round(performance.now()-loadStart)
   await el('.scene-transition[data-active=false]').waitFor({state:'attached'})
@@ -419,7 +419,7 @@ test('总览标注、图书馆定位、详情卡片与关闭',async()=>{
 })
 
 test('校园总览与前五名',async()=>{
-  await layer('overview','校园总览',[8462,126,8316])
+  await layer('overview','校园总览',[8462,126,3216])
   return rankings('overview')
 })
 for(const [id,name,values,unit] of [
@@ -461,7 +461,7 @@ for(const [id,name,values,unit] of [
 }
 
 test('第三人称资源加载与侧栏触控穿透',async()=>{
-  await layer('overview','校园总览',[8462,126,8316])
+  await layer('overview','校园总览',[8462,126,3216])
   await homeView()
   await click('.enter button')
   await el('.world[data-mode=third][data-walker=ready]').waitFor()

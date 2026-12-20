@@ -1,3 +1,4 @@
+import {schoolMark} from './schoolMark'
 import * as T from 'three'
 import {interiorMaterials,windowTrees,mitredStock,turnedPart,tagBatch,windowGlass} from './interiorMaterials'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -10,6 +11,12 @@ type Tile=[number,number,number,number]
 type Context=CanvasRenderingContext2D
 const {sin,cos,PI}=Math
 const categories=['文学艺术','计算机科学','历史文化','经济管理']
+const variants=[
+  '茶馆 倾城之恋 山乡巨变 白洋淀纪事 湘行散记 长河 荷塘月色 孤独的树 回忆鲁迅 天地玄黄 白鹿原 故乡',
+  '并行计算 数据分析 软件设计 云计算 模式识别 计算机视觉 深度学习 动画基础 交互设计 数据通信 三维重建 图论',
+  '唐代社会 近代中国 世界遗产 中国古都 南方丝路 瓷器史 中国纹样 文字学 明史 古代服饰 水经注 人文地理',
+  '商业模式 市场调查 公共管理 管理心理学 统计方法 区域经济 物流管理 组织结构 创新管理 决策学 人力资源 国际商务'
+].map(s=>s.split(' '))
 const titles=[
   '边城 春水 诗经 山居笔记 朝花夕拾 呐喊 飞鸟集 写作课 美学散步 人间草木 围城 艺术的故事',
   '计算机网络 数据结构 算法导论 操作系统 人工智能 图形学 离散数学 数据库系统 软件工程 程序设计 编译原理 机器学习',
@@ -20,9 +27,18 @@ const titles=[
 const palette=['#142f48','#b85034','#ffcc48','#c0dce6','#ece7d9','#4076a8','#3e776c',
     '#7e283e','#ef713c','#c4cbd1','#79a8a0','#252334','#d9b579','#5a5368','#174b49','#fdf8eb']
 
-// Each subject gets sixteen designs. Extra editions use a second colourway.
-const edition=(j:number)=>j%12+(j>=36&&j%12<4?12:0)
-const jacketDye=(k:number,n:number)=>(k*3+n*7+5)%16
+// Every spine has a matching full jacket, including the horizontal stacks.
+const atlasHeight=2240
+const subjects=[
+  '野草 子夜 骆驼祥子 老人与海 雷雨 京华烟云 繁星 小王子 家 春 秋 故都的秋 呼兰河传 文化苦旅 园冶 汉字之美 谈美 牡丹亭 长生殿 西厢记 楚辞 月牙儿 桨声灯影 我与地坛 漫谈文学 雨巷 红楼梦 三国演义 水浒传 西游记 草房子 长恨歌 读书录 浮生六记 诗品 世说新语 文心雕龙 采薇 背影 乡愁',
+  '高等数学 线性代数 数值方法 信号处理 数据挖掘 控制原理 网络通信 数字图像 软件测试 形式语言 工业设计 芯片设计 信息论 数据建模 智能控制 系统分析 概率论 数理统计 模拟电路 数字电路 服务设计 程序语言 数字媒体 动画原理 人机交互 数字孪生 计算几何 机器人学 数学分析 数据科学 计算理论 硬件设计 量子计算 电路原理 分布系统 网络原理 高级语言 计算方法 实时系统 数字逻辑',
+  '汉书 后汉书 晋书 宋史 魏书 战国策 先秦诸子 南方古镇 金石学 隋唐制度 清代史 中国考古 文物鉴赏 古典园林 陶瓷艺术 敦煌学 中华文明 中外交流 中国民俗 史学通论 历史地图 中国绘画 商周文化 唐宋变革 地方志 明清史 史学史 民族史 海洋史 西域史 中国城市 近代史 欧洲史 世界文明 中国书法 古典艺术 中国雕塑 史学研究 古籍修复 乡土中国',
+  '市场经济 管理会计 财政学 货币银行 商务礼仪 经济地理 公共财政 审计学 公司治理 投资学 国际金融 消费心理 宏观政策 产业经济 环境经济 制度经济 市场研究 劳动经济 运营管理 经济思想 现代企业 团队管理 商务沟通 数据决策 项目管理 领导力 商业史 生产管理 质量管理 商务英语 公司战略 管理原理 组织创新 经济法 税收学 社会调查 管理实务 品牌管理 企业文化 商业案例'
+].map((s,k)=>[...titles[k],...variants[k],...s.split(' ')])
+const jacketDye=(k:number,n:number)=>{
+  const swatch=n%12+(n>=36&&n%12<4?12:0)
+  return (k*3+swatch*7+5)%16
+}
 const darkInk=(id:number)=>[2,3,4,9,10,12,15].includes(id)
 
 // The same texture atlas serves the physical spines, end caps, wayfinding
@@ -36,19 +52,84 @@ function drawAtlas(c:Context,jackets:number[]){
   function fill(x:number,y:number,w:number,h:number,color:string){
     c.fillStyle=color;c.fillRect(x,y,w,h)
   }
+  // The imprint dye and paper wear are repeatable without drawing from the
+  // room layout seed. Equal base inks have different paper and cloth tints.
+  function cloth(k:number,j:number,x:number,y:number,w:number,h:number){
+    const dye=palette[jacketDye(k,j)]
+    fill(x,y,w,h,dye)
+    const tone=['#8b5445','#d7d9c0','#364556','#615240','#58a4a4','#ffd792','#7b4265']
+    c.save();c.globalAlpha=.075+.20*((k*11+j*13)%19)/18
+    fill(x,y,w,h,tone[(j*13+k*3)%tone.length])
+    c.restore()
+  }
   for(let k=0;k<4;k++){
     for(let j=0;j<64;j++){
-      const x=j*32,y=k*224,id=jacketDye(k,edition(j))
+      const x=j*32,y=k*224,id=jacketDye(k,j)
       jackets.push(id)
-      fill(x,y,32,224,palette[id])
+      cloth(k,j,x,y,32,224)
       const ink=darkInk(id)?'#262826':'#fff0c9'
-      const name=titles[k][j%12]
-      const style=(j*23+k*7+id)%10
-      if(style===0)fill(x+4,y+16,24,3,ink)
-      if(style===1){
-        fill(x+1,y+21,30,38,'#ebdfc9')
-        text(name,x+16,y+36,9,'#363e3e',28)
-        text(String(j+1),x+16,y+96,17,ink,25)
+      const name=subjects[k][j]
+      const style=(j*31+k*13+Math.floor(j/11)*7)%17
+      const mottled=(j*31+7*k)%17
+      // Calico, patterned jackets and worn paper do not share one tint.
+      if(j%4===1)fill(x,y,32,224,'#58444142')
+      if(j%4===2)fill(x,y,32,224,'#e5ad6a2f')
+      const accent=darkInk(id)?'#a44632':'#deb974'
+      const start=17+(j*17+k*9)%32
+      const family=j%3===0?'"Songti SC",serif':fonts
+      // The art follows each imprint, independently of the library tag.
+      if(style===0){
+        c.save();c.beginPath();c.rect(x,y,32,224);c.clip()
+        c.globalAlpha=.78
+        c.fillStyle=accent;c.beginPath();c.arc(x+9+j%17,y+124,4+j%8,0,2*PI);c.fill()
+        c.strokeStyle=ink;c.lineWidth=1.3
+        for(let l=0;l<2+j%4;l++){
+          c.beginPath()
+          for(let h=0;h<=32;h++)c.lineTo(x+h,y+132+l*3+sin(j+h*.19+l*.6)*4)
+          c.stroke()
+        }
+        c.restore()
+      }
+      if(j%5===2)fill(x+2+mottled,y,3,224,'#f6edda2f')
+      if(style===5){
+        c.save();c.translate(x+16,y+131)
+        c.fillStyle=accent
+        for(let n=0;n<5;n++){
+          c.rotate(2*PI/5);c.beginPath();c.ellipse(0,6,2.7,5,j*.35,0,2*PI);c.fill()
+        }
+        c.restore()
+      }
+      if(style===10){
+        // Small vertical publisher seals, offset from the main title.
+        fill(x+16,y+124,10,16,'#923528')
+        text(['艺','理','史','经'][k],x+21,y+132,8,'#f1e4d7',8,family)
+      }
+      if(style===11){
+        // A letterpress initial with a narrower line of type below.
+        text(name[0],x+16,y+31,26,ink,26,family)
+        fill(x+6,y+50,20,1.3,accent)
+        Array.from(name.slice(1)).forEach((ch,i)=>text(ch,x+16,y+65+i*16,14,ink,18,family))
+      }else if(style===12){
+        c.save();c.translate(x+16,y+81);c.rotate(PI/2)
+        text(name,0,0,21,ink,103,family);c.restore()
+        fill(x+6,y+14,20,4,accent)
+      }else if(style===13){
+        fill(x+5,y+13,1.4,122,accent)
+        Array.from(name).forEach((ch,i)=>text(ch,x+19,y+27+i*22,17,ink,19,family))
+        text(['散文','技术','史学','论丛'][k],x+19,y+137,7,ink,19)
+      }else if(style===14){
+        // Two-column editorial type for narrow paperbacks.
+        const cut=Math.ceil(name.length/2)
+        Array.from(name).forEach((ch,i)=>text(ch,x+(i<cut?22:10),y+26+i*15,12,ink,11,family))
+        for(let t=0;t<3;t++)fill(x+5+t*4,y+123+t*5,21-t*4,1.4,accent)
+      }else if(style===15){
+        const band=darkInk(id)?'#2f4853':'#e6d0ad'
+        fill(x+2,y+37,28,16*name.length+15,band)
+        Array.from(name).forEach((ch,i)=>text(ch,x+16,y+52+i*16,14,darkInk(id)?'#fff0c9':'#261a16',20))
+      }else if(style===1){
+        fill(x+5,y+15,22,103,'#efe4ce')
+        Array.from(name).forEach((ch,i)=>text(ch,x+16,y+29+i*17,15,'#363e3e',20,family))
+        fill(x+12,y+125,8,8,accent)
       }else if(style===2){
         c.save();c.translate(x+16,y+88);c.rotate(-Math.PI/2);text(name,0,0,15,ink,132);c.restore()
       }else if(style===6||style===7){
@@ -59,26 +140,29 @@ function drawAtlas(c:Context,jackets:number[]){
         fill(x+3,y+123,26,2,palette[id])
       }else if(style===8){
         for(const offset of [12,17,127,132])fill(x+2,y+offset,28,2,'#d5b370')
-        text(String(j+1).padStart(2,'0'),x+16,y+38,19,ink,24,'Georgia,serif')
+        c.strokeStyle=accent;c.lineWidth=1.6
+        for(let i=0;i<3;i++){c.beginPath();c.ellipse(x+16,y+35,9,4,j+i*PI/3,0,2*PI);c.stroke()}
         c.save();c.translate(x+16,y+88);c.rotate(-PI/2);text(name,0,0,13,ink,67);c.restore()
       }else{
         if(style===3)fill(x,y+2,32,23,'#152e3b90')
         if(style===9)fill(x,y+134,32,90,'#24343275')
-        Array.from(name).forEach((ch,i)=>text(ch,x+16,y+(style===4?23:37)+i*(style===5?16:19),style===5?13:17,ink,22))
+        const size=style===10?20:style===5?13:style===16?15:17
+        const first=Math.min(style===3?Math.max(34,start):start,111-(name.length-1)*(size+2))
+        Array.from(name).forEach((ch,i)=>text(ch,x+16,y+first+i*(size+2),size,ink,22,family))
       }
-      const labelY=y+150+(j*13+id)%31,tagW=style%3===0?22:30
-      fill(x+16-tagW/2,labelY,tagW,24+style,['#f2eddb','#d4ccad','#e5e3de'][j%3])
+      const labelY=y+149+(j*13+k*7)%34,tagW=style%3===0?18:style%4===2?25:29
+      c.save();c.translate(x+16,labelY+14)
+      c.rotate(.011*((j*5+k)%9-4));c.translate(-x-16,-labelY-14)
+      fill(x+16-tagW/2,labelY,tagW,22+style%10,['#f2eddb','#d4ccad','#e5e3de'][j%3])
       fill(x+16-tagW/2,labelY+1,tagW,style%2?3:6,['#a14530','#367392','#568064','#c59b45'][k])
       text(['I2','TP','K1','F2'][k]+j,x+16,labelY+14,9,'#26302f',tagW-3)
       for(let n=0;n<7;n++)fill(x+8+2*n,labelY+19,n%3?1:1.7,4,'#373c3b')
-      if(labelY<y+169)text(['文','研','典','商'][k],x+16,y+209,11,ink,20)
+      c.restore()
+      if(labelY<y+169)text(['文艺','学苑','古籍','经管'][k],x+16,y+207,7,ink,21,family)
       const g=c.createLinearGradient(x,0,x+32,0)
       g.addColorStop(0,'#080403ae');g.addColorStop(.13,'#fffde534')
       g.addColorStop(.28,'#ffffff00');g.addColorStop(.78,'#36170512');g.addColorStop(1,'#160904a8')
       c.fillStyle=g;c.fillRect(x,y,32,224)
-      const foot=c.createLinearGradient(0,y+194,0,y+224)
-      foot.addColorStop(0,'#160a0400');foot.addColorStop(1,'#160a048c')
-      c.fillStyle=foot;c.fillRect(x,y+194,32,30)
     }
     const x=k*512
     fill(x,896,512,144,'#124741')
@@ -89,29 +173,58 @@ function drawAtlas(c:Context,jackets:number[]){
   }
   const green='#153e39',ivory='#fff4d6',gold='#edca8a'
   fill(0,1040,1024,544,green)
-  // Open-book emblem
-  c.strokeStyle=gold;c.lineWidth=8
-  for(const s of [-1,1]){
-    c.beginPath();c.moveTo(512,1211);c.lineTo(512,1116)
-    c.quadraticCurveTo(512+s*29,1088,512+s*77,1094)
-    c.lineTo(512+s*77,1188);c.quadraticCurveTo(512+s*36,1182,512,1211);c.stroke()
-    c.beginPath();c.moveTo(512+s*95,1110);c.lineTo(512+s*95,1208);c.lineTo(512+s*32,1214);c.stroke()
-  }
-  text('南昌大学共青学院',512,1294,60,ivory,850,'"Songti SC",serif')
+  schoolMark(c,105,1075,814,ivory)
+  fill(148,1314,728,2,'#9b8357')
   text('图  书  馆',512,1415,106,gold,810,'"Songti SC",serif')
   text('GONGQING COLLEGE    ·    LIBRARY',512,1520,28,gold,910,'Georgia,serif')
-  // This strip is shared by 64 front covers and keeps the existing
-  // 2048-square atlas. Use larger typographic forms for distant mip levels.
-  for(let k=0;k<4;k++)for(let n=0;n<16;n++){
-    const x=n*32+(k%2)*512,y=1584+Math.floor(k/2)*48,id=jacketDye(k,n)
+  // One extra row per subject avoids changing materials between books.
+  for(let k=0;k<4;k++)for(let n=0;n<64;n++){
+    const x=n*32,y=2048+k*48,id=jacketDye(k,n)
     const ink=darkInk(id)?'#1b242c':'#fcf7e9',accent=palette[(id+5)%16]
     c.save();c.translate(x,y)
-    fill(0,0,32,48,palette[id])
-    const title=titles[k][n%12],family='"Songti SC",serif'
-    if(k===0){
+    cloth(k,n,0,0,32,48)
+    const title=subjects[k][n],family='"Songti SC",serif'
+    const layout=(n*7+k+Math.floor(n/5))%9
+    if(layout===0||layout===1){
+      c.strokeStyle=ink;c.lineWidth=.65;c.strokeRect(4,3,25,41)
+      if(layout===1)c.strokeRect(6,5,21,37)
+      Array.from(title).forEach((ch,i)=>text(ch,17,10+6*i,6,ink,10,family))
+      fill(14,36,5,5,'#ac5139')
+    }else if(layout===2){
+      c.save();c.beginPath();c.rect(0,0,32,48);c.clip()
+      c.translate(17,32);c.rotate(n*.75)
+      c.strokeStyle=accent;c.lineWidth=2
+      for(let a=0;a<5;a++){
+        c.beginPath();c.ellipse(2,0,4+a*2.9,3+a*.78,n*.6,0,PI*2);c.stroke()
+      }
+      c.restore()
+      text(title,16,10,7,ink,26,family)
+    }else if(layout===3){
+      fill(0,0,32,18,'#e7d8bf')
+      text(title,17,10,6,'#342f25',26,family)
+      for(let t=0;t<5;t++)fill(5+5*t,26+6*sin(t+n),2,12,t%2?ink:accent)
+    }else if(layout===4){
+      // Blind-stamped folio with a single large initial and a small colophon.
+      text(title[0],16,17,21,ink,23,family)
+      fill(7,31,20,1,accent)
+      text(title,17,36,4,ink,25,family)
+    }else if(layout===5){
+      c.strokeStyle=ink;c.lineWidth=.8
+      for(let t=0;t<5;t++){
+        c.beginPath();c.moveTo(6+t*4,38);c.quadraticCurveTo(5+t*6,24,14+t*3,17);c.stroke()
+        c.fillStyle=t%2?ink:accent;c.beginPath();c.ellipse(8+t*4,29-t,2.5,5,.56+n%3,0,2*PI);c.fill()
+      }
+      text(title,17,9,6,ink,25,family)
+    }else if(k===0){
       if(n%2)fill(10,0,22,48,'#f8f5ea')
       c.fillStyle=accent;c.beginPath();c.arc(12,32,6+n%4,0,2*PI);c.fill()
-      fill(0,37,32,11,'#20362cc0')
+      c.strokeStyle=n%2?'#545744':ink;c.lineWidth=.9
+      for(let row=0;row<3;row++){
+        c.beginPath()
+        for(let u=0;u<=32;u++)c.lineTo(u,35+row*3+sin(u*.31+n+row*.7)*2)
+        c.stroke()
+      }
+      fill(0,42,32,6,'#20362cc0')
       Array.from(title).forEach((ch,i)=>text(ch,23,8+6*i,5,n%2?'#2f2524':ink,7,family))
     }else if(k===1){
       fill(0,1,32,15,n%2?'#192335':'#f1f3ef')
@@ -168,10 +281,30 @@ function drawAtlas(c:Context,jackets:number[]){
     fill(x+9,y,1,144,'#f3dec88a')
     fill(x+12,y+12,80,1,gold)
     text(['边城','图形学','中国建筑史','经济学原理'][i],x+52,y+39,19,ivory,76,'"Songti SC",serif')
-    for(let b=0;b<16;b++){
-      const d=b*3+i*5
-      fill(x+17+b*4,y+80+12*sin(d*.22),3,18+9*cos(d*.33),b%3?gold:ivory)
+    // Four different foil-blocked illustrations, sized for the actual book.
+    c.save();c.translate(x+51,y+86);c.lineWidth=1.2;c.strokeStyle=gold
+    if(i===0){
+      c.fillStyle=ivory;c.beginPath();c.arc(14,-17,7,0,2*PI);c.fill()
+      for(let row=0;row<3;row++){
+        c.beginPath()
+        for(let j=-36;j<=36;j++)c.lineTo(j,5*row-5*sin(j*.18+row)-6*sin(j*.07+row*1.8))
+        c.stroke()
+      }
+      for(let j=0;j<3;j++)fill(-22+j*8,18+j*3,31-j*4,1,gold)
+    }else if(i===1){
+      for(let j=0;j<6;j++){
+        c.beginPath();c.ellipse(0,0,27,9,j*PI/6,0,2*PI);c.stroke()
+      }
+    }else if(i===2){
+      for(let j=0;j<3;j++){
+        c.beginPath();c.moveTo(-33,3-j*10);c.quadraticCurveTo(0,12-j*10,33,3-j*10);c.stroke()
+        for(const q of [-1,1])fill(q*19,3-j*10,2,17,gold)
+      }
+      fill(-29,20,59,2,ivory)
+    }else{
+      for(let j=0;j<6;j++)fill(-30+j*10,14-j*6,7,8+j*6,j%2?gold:ivory)
     }
+    c.restore()
     fill(x+12,y+118,80,1,gold)
     text('馆藏精选',x+52,y+130,8,ivory,54)
   }
@@ -202,7 +335,7 @@ export function createLibrary(outdoor?:T.Scene):{
   const scene=new T.Scene(),room=new T.Group()
   scene.name='南昌大学共青学院图书馆';scene.add(room)
   scene.background=new T.Color(0xd8edfb)
-  scene.fog=new T.FogExp2(0xeaf1e7,.012)
+  scene.fog=new T.FogExp2(0xeaf1e7,.008)
   const obstacles:Obstacle[]=[],seats:Point[]=[],shelves:Shelf[]=[]
   const textures=new Set<T.Texture>()
   const finish=interiorMaterials(scene,true)
@@ -217,7 +350,7 @@ export function createLibrary(outdoor?:T.Scene):{
     return map
   }
   const jackets:number[]=[]
-  const atlas=canvas(2048,2048,c=>drawAtlas(c,jackets))
+  const atlas=canvas(2048,atlasHeight,c=>drawAtlas(c,jackets))
   const wood=finish.wood
   const matte=finish.coat(new T.MeshStandardMaterial({roughness:.75}))
   const metal=finish.coat(new T.MeshStandardMaterial({roughness:.31,metalness:.54}))
@@ -257,14 +390,45 @@ export function createLibrary(outdoor?:T.Scene):{
     .lineTo(-.451,.5).lineTo(-.5,.475).closePath()
   const page=new T.ExtrudeGeometry(section,{depth:1,steps:1,bevelEnabled:false})
   page.translate(0,0,-.5).rotateX(PI/2);page.name='书芯切口与圆脊'
-  const paperEdges=canvas(128,64,c=>{
-    c.fillStyle='#fcf5e7';c.fillRect(0,0,128,64)
-    for(let i=1;i<128;i+=2){
-      c.fillStyle=i%7?'#88603f38':'#613c2178';c.fillRect(i,0,1,64)
+  // Eight cuts from differently aged paper blocks. A signature varies in
+  // width, breaks along its length and shows foxing near the exposed edge.
+  const paperEdges=canvas(256,128*8,c=>{
+    let seed=931
+    const pick=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+    for(let row=0;row<8;row++){
+      c.save();c.translate(0,row*128);c.beginPath();c.rect(0,0,256,128);c.clip()
+      c.fillStyle=['#fcf5e7','#f6eddd','#fffbeb','#f4ecdb'][row%4];c.fillRect(0,0,256,128)
+      for(let x=1;x<256;x+=.7+2.4*pick()){
+        c.fillStyle=pick()<.4?'#fffdf37d':'#805c3d26'
+        c.fillRect(x,0,.6+pick(),128)
+      }
+      for(let x=9+13*pick();x<246;x+=10+44*pick()){
+        const y=pick()*72-34
+        c.strokeStyle=pick()<.35?'#905c324c':'#66452731';c.lineWidth=.7+pick()*2.1
+        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+3*pick(),60,x+pick(),y+72+80*pick());c.stroke()
+        c.fillStyle='#fffef2b5';c.fillRect(x+2,y,2+pick()*6,117)
+      }
+      for(let i=0;i<680;i++){
+        c.fillStyle=i%2?'#9a623124':'#fffdf53c'
+        c.fillRect(pick()*256,pick()*128,.3+pick()*1.8,1+4*pick())
+      }
+      const edge=c.createLinearGradient(0,0,256,0)
+      for(const [u,t] of [[0,'#59351d76'],[.04,'#75442527'],[.24,'#88543100'],[.86,'#ccb27f09'],[1,'#53361b83']] as const)edge.addColorStop(u,t)
+      c.fillStyle=edge;c.fillRect(0,0,256,128)
+      c.restore()
     }
-    for(const i of [0,124]){c.fillStyle='#735139';c.fillRect(i,0,4,64)}
   })
   const pages=finish.coat(new T.MeshStandardMaterial({map:paperEdges,roughness:.93}))
+  const coatPages=pages.onBeforeCompile
+  pages.customProgramCacheKey=()=>'library-page-cuts'
+  pages.onBeforeCompile=(s,renderer)=>{
+    coatPages.call(pages,s,renderer)
+    s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      float cut=floor(fract(dot(instanceMatrix[3].xyz,vec3(57.4,29.9,7.2)))*8.);
+      vMapUv.y=(cut+.025+.95*vMapUv.y)/8.;
+    `)
+  }
   const p=page.attributes.position
   for(let i=0;i<p.count;i++)page.attributes.uv.setXY(i,p.getX(i)+.5,p.getZ(i)+.5)
   const imprint=new T.PlaneGeometry(1,1)
@@ -273,9 +437,9 @@ export function createLibrary(outdoor?:T.Scene):{
     // The wider part of the penumbra runs across the book's narrow foot.
     const pixels=c.createImageData(96,96)
     for(let j=0;j<96;j++){
-      const z=Math.max(0,Math.abs(j-47.5)-37)/5
+      const z=Math.max(0,Math.abs(j-47.5)-32)/5
       for(let i=0;i<96;i++){
-        const x=Math.max(0,Math.abs(i-47.5)-23)/12,index=(j*96+i)*4
+        const x=Math.max(0,Math.abs(i-47.5)-19)/10,index=(j*96+i)*4
         pixels.data[index]=38;pixels.data[index+1]=18;pixels.data[index+2]=6
         pixels.data[index+3]=125*Math.exp(-.5*(x*x+z*z))
       }
@@ -284,6 +448,29 @@ export function createLibrary(outdoor?:T.Scene):{
   })
   const shade=new T.MeshBasicMaterial({map:ink,transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  // Distances in metres, so a thin paperback casts a tight shadow at its
+  // actual edge. A wider falloff follows the recessed side of each volume.
+  const bookShade=new T.MeshBasicMaterial({color:0x261308,transparent:true,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  bookShade.name='书脚与层板 · 贴地投影和半影'
+  bookShade.onBeforeCompile=s=>{
+    const vary='varying vec4 footprint; varying float lipDepth;\n'
+    s.vertexShader=vary+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec2 extent=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+      footprint=vec4(position.xy*extent,extent*.5-vec2(.029,.038));
+      float xShelf=abs((instanceMatrix*vec4(position,1.)).x);
+      lipDepth=xShelf>4.?5.95-xShelf:abs(xShelf-2.27);
+    `)
+    s.fragmentShader=vary+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec2 outside=max(vec2(0.),abs(footprint.xy)-footprint.zw);
+      float edgeDist=length(outside);
+      float nearFoot=1.-smoothstep(.0,.009,edgeDist);
+      float penumbra=1.-smoothstep(.0,.033,length(outside*vec2(1.28,1.)));
+      diffuseColor.a=(nearFoot*.39+penumbra*.23)*(1.-smoothstep(.298,.307,lipDepth));
+      #include <opaque_fragment>
+    `)
+  }
   metal.name='黄铜与烤漆 · 金属镜面'
   matte.name='纸张与粉末涂层'
   glass.name='窗玻璃 · 天光反射'
@@ -321,7 +508,7 @@ export function createLibrary(outdoor?:T.Scene):{
       for(const j of [0,1]){
         const dy=(j-.5)*h,along=u*cos(roll)-dy*sin(roll)
         pos.push(x+along*cos(a)+lift*sin(a),y+dy*cos(roll)+u*sin(roll),z-along*sin(a)+lift*cos(a))
-        uv.push((u0+1.4+i*(tw-2.8))/2048,1-(v+1.4+(1-j)*(th-2.8))/2048)
+        uv.push((u0+1.4+i*(tw-2.8))/2048,1-(v+1.4+(1-j)*(th-2.8))/atlasHeight)
       }
       if(k){
         const l=n+2*(k-1)
@@ -331,40 +518,99 @@ export function createLibrary(outdoor?:T.Scene):{
   }
   function jacket(k:number,nCover:number,x:number,y:number,z:number,w:number,h:number,a:number,roll:number,halfDepth:number){
     for(const face of [-1,1]){
+      if(roll===PI/2&&face===-1)continue
       const n=pos.length/3
       for(const d of [face,-face])for(const j of [0,1]){
         const u=face*w*.5,v=(j-.5)*h,depth=d*halfDepth
         const along=u*cos(roll)-v*sin(roll)
         pos.push(x+along*cos(a)+depth*sin(a),y+v*cos(roll)+u*sin(roll),z-along*sin(a)+depth*cos(a))
-        uv.push(((k%2)*512+nCover*32+16-d*face*15)/2048,1-(1585+Math.floor(k/2)*48+(1-j)*46)/2048)
+        uv.push((nCover*32+16-d*face*15)/2048,1-(2049+k*48+(1-j)*46)/atlasHeight)
       }
       idx.push(n,n+2,n+3,n,n+3,n+1)
     }
   }
+  // Recessed enamel inserts are a separate material from book paper.
+  // Roll-formed faces have a shallow crown, a perimeter gasket, two
+  // clinched metal lips and a solid reverse rather than a floating decal.
+  const platePos:number[]=[],plateUV:number[]=[],plateIdx:number[]=[],plateLocal:number[]=[]
   function board(tile:Tile,x:number,y:number,z:number,w:number,h:number,a=0){
-    box(metal,brass,x,y,z,w+.038,h+.038,.042,a)
-    label(tile,x+sin(a)*.0245,y,z+cos(a)*.0245,w,h,a)
+    const [tx,ty,tw,th]=tile
+    const hung=(ty===1680&&tx===0)||(ty===896&&y>2.65)
+    const stand=ty===896&&y>2&&y<2.65
+    const frame=(hung||stand)?.038:.021,l=h*.5,b=w*.5
+    const px=(u:number,v:number)=>x+u*cos(a)+v*sin(a)
+    const pz=(u:number,v:number)=>z-u*sin(a)+v*cos(a)
+    const strip=(tint:number,u:number,dy:number,v:number,width:number,height:number,depth:number)=>
+      box(metal,tint,px(u,v),y+dy,pz(u,v),width,height,depth,a)
+    partName='导视灯箱 · 压铸后壳、凹槽与铜质收边'
+    strip(0x203334,0,0,0,w+.056,h+.055,frame*2)
+    strip(0x102623,0,0,frame+.002,w+.015,h+.015,.004)
+    const first=platePos.length/3
+    for(let j=0;j<=10;j++){
+      const t=j/10,d=frame+.005+.006*sin(PI*t)
+      for(const q of [-1,1]){
+        platePos.push(px(q*b,d),y+(t-.5)*h,pz(q*b,d))
+        plateUV.push((tx+tw*.5+q*(tw*.5-2))/2048,1-(ty+2+(1-t)*(th-4))/atlasHeight)
+        plateLocal.push(q*b,t*h-l,b,l)
+      }
+      if(j){
+        const n=first+(j-1)*2
+        plateIdx.push(n,n+1,n+3,n,n+3,n+2)
+      }
+    }
+    for(const q of [-1,1]){
+      strip(0xb08f5f,0,q*(l+.014),frame+.005,w+.052,.022,.016)
+      strip(0xd6bb83,0,q*(l+.009),frame+.014,w+.032,.005,.004)
+      strip(0x9f875e,q*(b+.014),0,frame+.005,.022,h+.003,.016)
+      strip(0x52615c,0,q*(l+.029),-.002,w+.033,.005,2*frame-.007)
+      for(const v of [-1,1]){
+        const u=q*(b+.013),yy=y+v*(l-.019)
+        stamp(cylinder,metal,brass,px(u,frame+.015),yy,pz(u,frame+.015),.011,.006,.011,a,PI*.5)
+        strip(0x3a352d,u,yy-y,frame+.0184,.007,.0017,.001)
+      }
+      const anchor=q*w*.355,xx=px(anchor,0),zz=pz(anchor,0)
+      if(hung){
+        partName='双吊点 · 楼板底盘、锁母、钢索和张紧套筒'
+        const bottom=y+l+.03
+        cyl(metal,iron,xx,3.775,zz,.093,.033)
+        cyl(metal,brass,xx,3.748,zz,.049,.028)
+        cyl(metal,0x696a61,xx,(3.74+bottom)/2,zz,.009,3.74-bottom)
+        cyl(metal,iron,xx,bottom+.012,zz,.051,.026)
+        cyl(metal,brass,xx,bottom+.054,zz,.029,.064)
+        cyl(metal,iron,xx,bottom+.09,zz,.018,.012)
+      }else if(stand){
+        partName='书架立式牌 · 压脚和插接座'
+        strip(iron,anchor,2.207-y,0,.109,.009,.103)
+        strip(brass,anchor,2.224-y,0,.039,.032,.052)
+      }else{
+        // Offset wall signs sit on spacer bosses, leaving a shadow gap.
+        for(const v of [-1,1]){
+          const d=ty===896?.005:ty===1040?.024:.044
+          strip(iron,anchor,l*.72*v,-frame-d*.5,.034,.034,d)
+        }
+      }
+    }
   }
-  const skylight=new T.HemisphereLight(0xc7e6ff,0xe4af84,.91)
+  const skylight=new T.HemisphereLight(0xc5e4ff,0xd49b6f,.81)
   // Static sun depth covers the actual window apertures, shelves and lamps.
   // The low-angle beam and cool ambient fill separate the reading area from
   // the book stacks, where light is warmer and more diffuse.
-  const sun=new T.DirectionalLight(0xffdeb0,3.73)
+  const sun=new T.DirectionalLight(0xffdeb0,4.24)
   sun.position.set(-17,8.2,-7.3)
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
   Object.assign(sun.shadow.camera,{left:-10.6,right:10.6,top:8.2,bottom:-5.2,near:.6,far:35})
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.bias=-.00014;sun.shadow.normalBias=.012
   sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true
-  const fill=new T.DirectionalLight(0xffe5c9,.54)
+  const fill=new T.DirectionalLight(0xffe5c9,.35)
   fill.position.set(3,5,5)
-  const daylight=new T.DirectionalLight(0xaddaff,1.02)
+  const daylight=new T.DirectionalLight(0xb7d9ff,.85)
   daylight.position.set(-5,3,-5)
   sun.name='西窗日照 · 静态格栅投影'
   daylight.name='侧窗天空散射 · 蓝色补光'
   room.add(skylight,sun,sun.target,fill,daylight)
   for(const z of [-4,3]){
-    const l=new T.PointLight(0xffcc92,5.8,7,1.88)
+    const l=new T.PointLight(0xffcb8f,6.1,7,1.98)
     l.name='阅读区吊灯 · 暖光与距离衰减';l.position.set(0,3.08,z);room.add(l)
   }
   // Floor plan in metres. Keep baked occlusion close to the physical feet.
@@ -381,7 +627,7 @@ export function createLibrary(outdoor?:T.Scene):{
       c.fillStyle='rgba(91,75,63,.28)';c.fillRect(i*.8,j*.8,.8,.008);c.fillRect(i*.8,j*.8,.008,.8)
     }
     for(let k=0;k<48000;k++){
-      c.fillStyle=k%2?'#564b3e23':'#fffbf641';c.fillRect(r()*12-6,r()*16-8,.008+r()*.015,.009+r()*.009)
+      c.fillStyle=k%2?'#564b3e1f':'#fffbf636';c.fillRect(r()*12-6,r()*16-8,.005+r()*.011,.007+r()*.007)
     }
     for(const s of [-1,1]){
       c.fillStyle='#ad8759';c.fillRect(s*1.41-.013,-8,.026,16)
@@ -433,9 +679,9 @@ export function createLibrary(outdoor?:T.Scene):{
 
   // Avoid reusing a pair of jackets across neighbouring bays. A return to
   // the same title is possible only after intervening volumes.
-  const catalog=categories.map(()=>({recent:[] as number[],pairs:new Set<number>()}))
+  const catalog=categories.map(()=>({recent:[] as number[],pairs:new Set<number>(),displayed:[] as number[]}))
   function nextSpine(k:number){
-    const {recent,pairs}=catalog[k],prev=recent[0]
+    const {recent,pairs,displayed}=catalog[k],prev=recent[0]
     for(let n=0;n<64;n++){
       const j=Math.floor(64*r()),color=jackets[64*k+j]
       if(n<63&&(recent.includes(j)||recent.slice(0,2).some(i=>jackets[64*k+i]===color)||
@@ -443,7 +689,17 @@ export function createLibrary(outdoor?:T.Scene):{
       if(prev!==undefined)pairs.add(prev*64+j)
       recent.unshift(j)
       if(recent.length>17)recent.pop()
-      return j
+      // Leave the layout seed untouched. For the same dye choose the
+      // least recently displayed title across the surrounding shelves.
+      let title=j,age=displayed.indexOf(j)
+      for(let t=0;t<64&&age!==-1;t++){
+        if(jackets[64*k+t]!==color)continue
+        const seen=displayed.indexOf(t)
+        if(seen===-1||seen>age){title=t;age=seen}
+      }
+      displayed.unshift(title)
+      if(displayed.length>48)displayed.pop()
+      return title
     }
     return 0
   }
@@ -465,10 +721,20 @@ export function createLibrary(outdoor?:T.Scene):{
       const y=.126+row*.322
       const oak=[0xf9e9d4,0xebd9c1,0xffedd1,0xf4e2cf][(row*3+k+(side>0?1:0))%4]
       stamp(plank,wood,oak,x+side*.15,y,z,2.085,.035,.324,a)
-      panel(0xb08a56,0,y,.316,2.09,.017,.008,matte)
       for(const q of [-1,1]){
+        // Short brass shelf stops let the oak grain run to the eased edge.
+        panel(0x98764b,q*.962,y,.313,.077,.013,.004,metal)
         panel(iron,q*.981,y-.023,.242,.036,.043,.108,metal)
         stamp(cylinder,metal,brass,x+side*.302,y-.026,z-side*q*.981,.016,.017,.016,a,PI*.5)
+      }
+      if(row<6&&!wall){
+        // Pairs of recessed shelf-pin sleeves in the front stiles.
+        partName='层高调节孔 · 铜套与孔芯'
+        for(const q of [-1,1])for(let j=1;j<=3;j++){
+          const yy=y+.046+j*.053
+          stamp(cylinder,metal,0x977353,x+side*.315,yy,z-side*q*1.022,.009,.004,.009,a,PI*.5)
+          stamp(cylinder,matte,0x362415,x+side*.317,yy,z-side*q*1.022,.005,.002,.005,a,PI*.5)
+        }
       }
       if(row>0){
         // Recess the source behind the lip. The shelf material already
@@ -530,15 +796,20 @@ export function createLibrary(outdoor?:T.Scene):{
             const width=Math.min(.182+r()*.054,end-left-.004)
             const n=2+Math.floor(r()*4),base=left+width*.5
             let level=y+.0175
-            stamp(imprint,shade,0xffffff,x+side*.15,level+.0002,z-side*sign*base,width+.04,.25,1,a,-PI/2)
             for(let i=0;i<n;i++){
               const t=.018+.032*r(),w=width-.014-.024*r(),u=sign*(base+.011*(r()-.5))
               const v=.239+r()*.034,yy=level+t*.5
-              panel(cream,u,yy,v-.107,w,t-.004,.208,matte)
+              if(i===0)stamp(imprint,bookShade,0xffffff,x+side*(v-.104),level+.0003,z-side*u,w+.062,.287,1,a,-PI/2)
+              // Turn the same paper block and printed case through 90°.
+              // The stitched paper signatures run along the short dimension.
+              stamp(page,pages,[0xfff6e4,0xe2d0b6,0xf6e4c4][i%3],x+side*(v-.107),yy-.001,z-side*u,
+                t-.006,w-.002,.207,a,0,PI/2)
               const j=nextSpine(k),cover=parseInt(palette[jackets[64*k+j]].slice(1),16)
               panel(cover,u,yy,v,w+.004,t,.009,matte)
               panel(cover,u,yy-t*.5+.001,v-.107,w+.003,.002,.211,matte)
               panel(cover,u,yy+t*.5-.002,v-.107,w+.003,.004,.211,matte)
+              // Lift the visible jacket just above the top board.
+              if(i===n-1)jacket(k,j,x+side*(v-.104),yy,z-side*u,t+.0006,w+.002,a,PI/2,.106)
               label([32*j,224*k,32,224],x+side*(v+.0048),yy,z-side*u,t,w+.004,a,PI/2)
               level+=t
             }
@@ -562,11 +833,14 @@ export function createLibrary(outdoor?:T.Scene):{
           const hh=h*cos(tilt)+w*Math.abs(sin(tilt))
           const j=nextSpine(k),depth=h*(.64+.15*r())
           const u=sign*(left+span*.5),v=Math.max(depth+.016,.203+.066*r()+(r()<.1?.023:0))-depth*.5,yy=y+.0175+hh*.5
-          stamp(page,pages,r()<.5?0xdebfa5:0xefe2c9,x+side*v,yy,z-side*u,w-.003,h,depth,a,0,tilt)
-          jacket(k,edition(j),x+side*v,yy,z-side*u,w,h,a,tilt,depth*.5)
+          const paperTone=[0xe5dacf,0xcaaf8f,0xf3f1ec,0xe1d7c9,0xe2ceab,0xac9983][Math.floor(r()*6)]
+          stamp(page,pages,paperTone,x+side*v,yy,z-side*u,w-.003,h,depth,a,0,tilt)
+          jacket(k,j,x+side*v,yy,z-side*u,w,h,a,tilt,depth*.5)
           label([32*j,224*k,32,224],x+side*(v+depth*.5),yy,z-side*u,w,h,a,tilt)
           const foot=u+h*sin(tilt)*.5
-          stamp(imprint,shade,0xffffff,x+side*v,y+.0177,z-side*foot,w+.04,depth+.05,1,a,-PI/2)
+          const contactWidth=lean?w*.54:w
+          const centre=foot-sign*(w-contactWidth)*.5
+          stamp(imprint,bookShade,0xffffff,x+side*v,y+.0178,z-side*centre,contactWidth+.058,depth+.076,1,a,-PI/2)
           support=lean?0:h
           left+=span+(lean?.002:0)
         }
@@ -578,8 +852,7 @@ export function createLibrary(outdoor?:T.Scene):{
     if(!wall){
       // A suspended sign reads along the aisle, plus a repeat on the end cap.
       board([k*512,896,512,144],x+side*.20,2.405,z,1.04,.292,a)
-      for(const s of [-1,1])cyl(metal,brass,x+side*.2,2.232,z+s*.39,.019,.13)
-    }
+      }
   }
   for(let i=0;i<4;i++){
     const sign=i%2===0?-1:1,x=sign*2.27,z=i<2?4:1.75
@@ -605,7 +878,6 @@ export function createLibrary(outdoor?:T.Scene):{
     if(i<2){
       const tile:Tile=[i*512,896,512,144]
       board(tile,x,2.745,z+1.05,1.16,.326)
-      for(const s of [-1,1])cyl(metal,iron,x+s*.41,3.353,z+1.05,.011,.882)
     }
     caseFace(sign*5.95,z,-sign,(i+2)%4,true)
     block(sign*5.795,z,.35,2.12,2.205,false)
@@ -629,14 +901,70 @@ export function createLibrary(outdoor?:T.Scene):{
     }
     partName='阅读椅 · 织物靠背、座包、铜扣'
     stamp(roundGeo,wood,oakTone,x,.39,z,.507,.054,.497)
-    stamp(roundGeo,finish.fabric,0x386659,x,.438,z-.013,.493,.044,.475)
+    const upholstery=(x>0)===(z< -2)?0x3d695e:0x4a635f
+    stamp(roundGeo,finish.fabric,upholstery,x,.438,z-.013,.493,.044,.475)
     stamp(roundGeo,wood,oakTone,x,.762,z+.236,.516,.232,.047,0,.078)
-    stamp(roundGeo,finish.fabric,0x3a685b,x,.758,z+.206,.478,.191,.029,0,.078)
+    stamp(roundGeo,finish.fabric,upholstery,x,.758,z+.206,.478,.191,.029,0,.078)
     for(const s of [-1,1])stamp(cylinder,metal,brass,x+s*.204,.768,z+.266,.019,.008,.019,0,PI*.5)
   }
   const top=.745
+  // All stationery, signatures and hardware reuse the existing batches.
+  // Coordinates are measured from the finished desktop, never the seat.
+  function footprint(x:number,z:number,w:number,d:number,a=0){
+    stamp(imprint,shade,0xffffff,x,top+.00035,z,w*1.54,d*1.23,1,a,-PI/2)
+  }
+  function pile(x:number,z:number,count:number,subject:number){
+    partName='桌面还书 · 装订书脊、纸张切口与封面'
+    let base=top
+    for(let i=0;i<count;i++){
+      const edition=(subject+i)%4
+      const a=.11*sin(13.41*subject+i*5.16)
+      const xx=x+.009*sin(4*i+subject),zz=z+.009*cos(3*i+subject)
+      const w=.174+.012*cos(i+subject),d=.252+.013*sin(7*i+subject),h=.029+.009*cos(i*2+subject)
+      const color=[0x843c22,0x204758,0x826337,0x34523b][edition]
+      if(i===0)footprint(xx,zz,w,d,a)
+      for(const q of [base+.001,base+h-.001])box(matte,color,xx,q,zz,w,.002,d,a)
+      // Recessed groups of thread-bound signatures reveal the overhang.
+      for(let j=0;j<4;j++){
+        const dy=(h-.004)/4
+        box(matte,j%2?0xf3e4c9:0xdacdba,xx,base+.002+dy*(j+.5),zz,w-.005,dy,d-(j%2?.005:.007),a)
+      }
+      box(matte,color,xx-(w*.5-.001)*cos(a),base+h*.5,zz+(w*.5-.001)*sin(a),.002,h-.004,d,a)
+      base+=h
+      if(i!==count-1)continue
+      const n=pos.length/3
+      for(const u of [-1,1])for(const v of [-1,1]){
+        const px=u*(w*.5-.001),pz=-v*(d*.5-.001)
+        pos.push(xx+px*cos(a)+pz*sin(a),base+.00026,zz-px*sin(a)+pz*cos(a))
+        uv.push((1664+edition*96+48+46*u)/2048,1-(1922-v*70)/atlasHeight)
+      }
+      idx.push(n,n+2,n+3,n,n+3,n+1)
+    }
+  }
+  function pen(x:number,z:number,a:number,c:number){
+    partName='签字笔 · 笔杆、金属分环、笔夹'
+    footprint(x,z,.144,.013,a)
+    const segment=(u:number,w:number,d:number,tint:number)=>
+      stamp(cylinder,metal,tint,x+u*cos(a),top+.0055,z-u*sin(a),d,w,d,a,0,PI*.5)
+    segment(-.02,.098,.010,c);segment(.05,.042,.011,c)
+    segment(.029,.003,.0114,brass);segment(.07,.002,.0114,brass)
+    segment(-.071,.005,.008,brass)
+    box(metal,brass,x+.05*cos(a),top+.011,z-.05*sin(a),.032,.002,.002,a)
+  }
+  function flask(x:number,z:number,tint:number){
+    partName='保温杯 · 防滑底垫、拉丝钢圈与旋盖'
+    footprint(x,z,.086,.086)
+    cyl(matte,iron,x,top+.003,z,.078,.006)
+    cyl(metal,tint,x,top+.088,z,.079,.164)
+    cyl(metal,0xc0b49f,x,top+.174,z,.079,.008)
+    cyl(matte,0x36352f,x,top+.179,z,.075,.002)
+    cyl(metal,tint,x,top+.199,z,.081,.038)
+    cyl(matte,iron,x,top+.219,z,.066,.002)
+    cyl(metal,tint,x,top+.221,z,.061,.002)
+  }
   function openBook(x:number,z:number,a:number,edition:number){
     partName='翻开的书册 · 书衣与扉页'
+    footprint(x,z,.36,.236,a)
     box(matte,edition?green:0x884335,x,top+.002,z,.36,.004,.236,a)
     box(matte,cream,x,top+.009,z,.352,.01,.228,a)
     const start=pos.length/3
@@ -645,12 +973,40 @@ export function createLibrary(outdoor?:T.Scene):{
       for(const j of [0,1]){
         const v=(.5-j)*.228
         pos.push(x+u*cos(a)+v*sin(a),top+.015+.013*curve,z-u*sin(a)+v*cos(a))
-        uv.push((1026+edition*320+t*316)/2048,(2+j*194)/2048)
+        uv.push((1026+edition*320+t*316)/2048,1-(2046-j*194)/atlasHeight)
       }
       if(i){
         const n=start+2*(i-1)
         idx.push(n,n+2,n+3,n,n+3,n+1)
       }
+    }
+  }
+  function notes(x:number,z:number,a:number,tint:number){
+    partName='读书摘记 · 夹页便笺、折角和铅笔笔迹'
+    footprint(x,z,.164,.207,a)
+    const sheet=(u:number,v:number,h:number,w:number,d:number,c:number)=>
+      box(matte,c,x+u*cos(a)+v*sin(a),top+h,z-u*sin(a)+v*cos(a),w,.0008,d,a)
+    box(matte,tint,x,top+.003,z,.163,.006,.211,a-.06)
+    sheet(0,0,.0066,.155,.201,0xfff7de)
+    sheet(.075,-.067,.0074,.034,.016,0xedab3b)
+    sheet(-.024,-.073,.0074,.068,.004,tint)
+    for(let j=0;j<8;j++){
+      const length=.083+.031*sin(4*j+z)
+      const v=-.046+j*.016
+      sheet(-.058+length*.5,v,.0074,length,.0017,0x777774)
+      if(j%3===2)sheet(-.036,v+.004,.0076,.055,.002,0xc27747)
+    }
+  }
+  function pencilCup(x:number,z:number){
+    partName='陶瓷笔筒 · 木铅笔、笔帽与细铜圈'
+    footprint(x,z,.102,.102)
+    cyl(matte,0x874931,x,top+.054,z,.093,.108)
+    cyl(metal,brass,x,top+.106,z,.095,.008)
+    cyl(matte,0x352c25,x,top+.111,z,.081,.003)
+    for(let i=0;i<6;i++){
+      const a=i*2.4,h=.065+.026*cos(i*5.3)
+      stamp(cylinder,matte,[0xe9a44c,0x27566c,0xf3debc,0x5c3132][i%4],
+        x+.032*sin(a),top+.109+h/2,z+.032*cos(a),.009,h+.008,.009,a,.26)
     }
   }
   function deskLamp(x:number,z:number){
@@ -660,14 +1016,17 @@ export function createLibrary(outdoor?:T.Scene):{
     cyl(metal,brass,x+.045,top+.04,z+.021,.016,.004)
     cyl(metal,0x5b4931,x,top+.04,z,.106,.025)
     cyl(metal,brass,x,top+.266,z,.02,.456)
-    stamp(cylinder,metal,brass,x,top+.463,z+.049,.021,.164,.021,0,PI*.5)
+    const angle=.66*sin(3.5*x+2.35*z),dx=sin(angle),dz=cos(angle)
+    stamp(cylinder,metal,brass,x+.049*dx,top+.463,z+.049*dz,.021,.164,.021,angle,PI*.5)
     partName='阅读台灯 · 弯臂、搪瓷灯罩与遮光环'
     cyl(metal,brass,x,top+.455,z,.043,.04)
     cyl(metal,brass,x,top+.103,z,.025,.108)
-    stamp(shadeGeo,metal,green,x,top+.422,z+.114,.276,.132,.276)
-    cyl(metal,brass,x,top+.356,z+.114,.276,.012)
-    cyl(bulbs,0xffffff,x,top+.347,z+.114,.262,.007)
-    cyl(metal,brass,x,top+.50,z+.114,.046,.028)
+    const shadeColor=x<0?green:0x245452
+    x+=.114*dx;z+=.114*dz
+    stamp(shadeGeo,metal,shadeColor,x,top+.422,z,.276,.132,.276)
+    cyl(metal,brass,x,top+.356,z,.276,.012)
+    cyl(bulbs,0xffffff,x,top+.347,z,.262,.007)
+    cyl(metal,brass,x,top+.50,z,.046,.028)
   }
   for(const z of [-1.58,-4.82]){
     for(const x of [-2.12,2.12,-3.8,3.8]){
@@ -701,16 +1060,31 @@ export function createLibrary(outdoor?:T.Scene):{
         box(matte,cream,x+q*.078,top+.014,dz-.273,.094,.007,.078)
         for(const p of [-1,1])box(metal,iron,x+q*.078+p*.015,top+.018,dz-.273,.008,.001,.023)
       }
-      partName='桌面书册 · 封皮、切页与压金书签'
-      for(let i=0;i<3;i++){
-        const a=r()*.16-.08
-        box(matte,[0x8f4e3b,0x354841,0xb79c68][i],x,top+.018+i*.038,dz+.073,.255,.036,.184,a)
-        box(matte,cream,x,top+.018+i*.038,dz+.073,.246,.029,.19,a)
-      }
-      box(metal,brass,x,top+.115,dz+.073,.163,.003,.034)
+      // Leave clear space directly ahead of all eight readers. Keep the
+      // same shared random sequence for the exterior and areca meshes.
+      const group=(z<-2?2:0)+(s>0?1:0)
+      const shift=(r()-.5)*.04,forward=r()*.04,amount=r()
+      pile(x+shift,dz+.062+forward,group===2?1:amount>.55?3:2,group)
+      if(group===0||group===3)flask(x+s*.265,dz-.188,group?0x8e4d3e:0x245357)
+      pen(x-s*.247,dz+.155,.21+s*.59,group===1?0x833527:0x17283a)
+      if(group===3)pen(x-s*.293,dz+.16,-.59,0xb99053)
       // Leave the seated reader's reach and the lamp bases clear.
-      if(z>-2)openBook(s*1.76,dz-.038,.13*s,s>0?1:0)
-      else if(s<0)openBook(-3.42,dz+.035,-.18,1)
+      if(group===0){
+        openBook(-1.76,dz-.038,-.13,0)
+        notes(-3.41,dz+.186,.22,0x8a3d35)
+      }else if(group===1){
+        notes(1.74,dz+.039,-.27,0x315363)
+        pencilCup(1.625,dz-.241)
+        pen(1.61,dz+.071,1.35,0x693431)
+        pile(3.45,dz+.142,3,2)
+      }else if(group===2){
+        openBook(-3.42,dz+.035,-.18,1)
+        pencilCup(-4.34,dz+.152)
+        flask(-1.73,dz-.202,0x395969)
+      }else{
+        notes(4.275,dz+.143,-.18,0x436759)
+        openBook(1.755,dz+.146,.22,1)
+      }
     }
   }
 
@@ -846,6 +1220,21 @@ export function createLibrary(outdoor?:T.Scene):{
       }
     }
     for(let k=0;k<5;k++)part(wood,oakTone,0,3.21-k*.053,.139,w,.019,.069)
+    if(x< -6){
+      // West-facing light-filtering blinds stop at different heights.
+      // Each cassette, pull cord and hem is pinned to the window frame.
+      partName='西窗半落卷帘 · 织物、铝合金下轨与拉绳'
+      for(let k=0;k<n;k++){
+        const step=w/n,u=(k+.5)*step-w*.5
+        const drop=[.36,.61,.48,.29,.18][k]
+        part(finish.fabric,0xe5dfc8,u,2.982-drop*.5,.117,step-.085,drop,.007)
+        part(metal,0xc6b99c,u,2.977-drop,.12,step-.073,.022,.021)
+        const side=u+step*.5-.039
+        const cx=x+side*cos(a)+.162*sin(a),cz=z-side*sin(a)+.162*cos(a)
+        cyl(matte,0xdbcbae,cx,2.633,cz,.003,.72)
+        cyl(metal,0xa59981,cx,2.257,cz,.011,.032)
+      }
+    }
     for(const s of [-1,1])part(matte,cream,s*(w*.5-.08),1.99,.02,.16,2.62,.237)
   }
   for(const s of [-1,1]){
@@ -890,8 +1279,8 @@ export function createLibrary(outdoor?:T.Scene):{
     cyl(metal,brass,0,2.95,z,.475,.017)
     cyl(bulbs,cream,0,2.937,z,.453,.013)
   }
-  board([0,1680,512,168],0,2.686,.32,1.15,.38)
-  for(const s of [-1,1])cyl(metal,brass,s*.45,3.333,.32,.012,.912)
+  // Keep the library crest visible down the full length of the aisle.
+  board([0,1680,512,168],-1.36,2.62,.31,1.15,.38)
 
   // Entry vestibule, glazing and two independently moving sliding leaves.
   partName='自动门 · 框扇、毛条与滑轨'
@@ -965,7 +1354,20 @@ export function createLibrary(outdoor?:T.Scene):{
   partName='窗外建筑、铺装与树阵'
   const trees=new T.TextureLoader().load(textureURL('forest'))
   trees.colorSpace=T.SRGBColorSpace;textures.add(trees)
-  const exterior=new T.MeshBasicMaterial({map:trees,alphaTest:.29,alphaToCoverage:true,side:T.DoubleSide})
+  const exterior=new T.MeshBasicMaterial({map:trees,alphaTest:.37,alphaToCoverage:true,side:T.DoubleSide})
+  exterior.onBeforeCompile=s=>{
+    // Sample a second, smaller section of the same crown to break up the
+    // broad far-tree patches without another texture or layer of planes.
+    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 sprayUV=vec2(.5*floor(vMapUv.x*2.),.0)+vec2(.25,.5)
+        +vec2(.27,.54)*(fract(vMapUv*vec2(6.,3.))-.5);
+      vec2 deltaUV=vMapUv*1.62;
+      vec4 detail=textureGrad(map,sprayUV,dFdx(deltaUV),dFdy(deltaUV));
+      float fibre=clamp(detail.g*3.4-.34,-.23,.32)*detail.a;
+      diffuseColor.rgb*=1.+fibre;
+    `)
+  }
   const crowns=[new T.PlaneGeometry(),new T.PlaneGeometry()]
   crowns.forEach((g,i)=>{
     const u=g.getAttribute('uv')
@@ -1001,12 +1403,38 @@ export function createLibrary(outdoor?:T.Scene):{
   const floor=new T.Mesh(new T.PlaneGeometry(12,16),finish.stone(canvas(1152,1536,floorPaint)))
   floor.receiveShadow=true
   floor.rotation.x=-PI/2;floor.name='阅读室地面及光影';room.add(floor)
+  const plates=new T.BufferGeometry()
+  plates.setAttribute('position',new T.Float32BufferAttribute(platePos,3))
+  plates.setAttribute('uv',new T.Float32BufferAttribute(plateUV,2))
+  plates.setAttribute('rim',new T.Float32BufferAttribute(plateLocal,4))
+  plates.setIndex(plateIdx);plates.computeVertexNormals()
+  const enamel=new T.MeshStandardMaterial({map:atlas,roughness:.35,metalness:.15})
+  enamel.onBeforeCompile=s=>{
+    s.vertexShader='attribute vec4 rim; varying vec4 plate;\n'+s.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nplate=rim;')
+    s.fragmentShader='varying vec4 plate;\n'+s.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        vec2 ledge=plate.zw-abs(plate.xy);
+        float seal=smoothstep(0.,.016,min(ledge.x,ledge.y));
+        float glyph=smoothstep(.22,.59,diffuseColor.r);
+        float stampShade=dot(vec2(dFdx(glyph),dFdy(glyph)),vec2(-.19,.22));
+        float lightFall=exp(-11.*(plate.w-plate.y));
+        diffuseColor.rgb*=.61+.39*seal;
+        roughnessFactor=mix(.43,.26,glyph);
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(.95,.85,.70)*
+          (.16+.39*glyph+.49*lightFall+stampShade)*seal;
+      `)
+  }
+  const signs=new T.Mesh(plates,enamel)
+  signs.name='双压边搪瓷导视 · 烤漆底色与凸印字层'
+  signs.receiveShadow=true;room.add(signs)
   const ordered=new T.BufferGeometry()
   ordered.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   ordered.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   ordered.setIndex(idx);ordered.computeVertexNormals()
   const print=finish.coat(new T.MeshStandardMaterial({
-    map:atlas,roughness:.58,emissiveMap:atlas,emissive:new T.Color(.15,.14,.13)
+    map:atlas,roughness:.58,emissiveMap:atlas,emissive:new T.Color(.084,.074,.067)
   }),'bindings')
   const printing=new T.Mesh(ordered,print)
   printing.receiveShadow=true
