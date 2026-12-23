@@ -1,4 +1,4 @@
-import {schoolMark} from './schoolMark'
+import {schoolMark,showSchoolMark} from './schoolMark'
 import * as T from 'three'
 import {interiorMaterials,windowTrees,mitredStock,turnedPart,tagBatch,windowGlass} from './interiorMaterials'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -173,10 +173,16 @@ function drawAtlas(c:Context,jackets:number[]){
   }
   const green='#153e39',ivory='#fff4d6',gold='#edca8a'
   fill(0,1040,1024,544,green)
-  schoolMark(c,105,1075,814,ivory)
-  fill(148,1314,728,2,'#9b8357')
-  text('图  书  馆',512,1415,106,gold,810,'"Songti SC",serif')
-  text('GONGQING COLLEGE    ·    LIBRARY',512,1520,28,gold,910,'Georgia,serif')
+  if(showSchoolMark){
+    schoolMark(c,105,1075,814,ivory)
+    fill(148,1314,728,2,'#9b8357')
+    text('图  书  馆',512,1415,106,gold,810,'"Songti SC",serif')
+    text('GONGQING COLLEGE    ·    LIBRARY',512,1520,28,gold,910,'Georgia,serif')
+  }else{
+    text('图  书  馆',512,1246,145,ivory,810,'"Songti SC",serif')
+    fill(200,1360,624,2,'#9b8357')
+    text('L I B R A R Y',512,1442,53,gold,730,'Georgia,serif')
+  }
   // One extra row per subject avoids changing materials between books.
   for(let k=0;k<4;k++)for(let n=0;n<64;n++){
     const x=n*32,y=2048+k*48,id=jacketDye(k,n)

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build --mode pages",
+    "test:pages": "node scripts/verify-pages.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 5347",
     "film": "node scripts/capture-film.mjs",
     "test:live": "node scripts/verify-live.mjs",

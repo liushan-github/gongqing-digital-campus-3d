@@ -1,4 +1,4 @@
-import {schoolMark} from './schoolMark'
+import {schoolMark,showSchoolMark} from './schoolMark'
 import {facadeLetters} from './facadeLetters'
 import {roofSign} from './roofSign'
 import {youthMemorial} from './youthMemorial'
@@ -212,8 +212,8 @@ export function buildCampus(world:T.Scene,fx:Effects) {
   solid(14,-111,66,24,21,'library')
   solid(13,-97,18,5,22,'library')
   for(const [x,z] of dorms)solid(x,z,52,15,22,'dorm')
-  const roof=roofSign(world,fx)
   const letters=facadeLetters(world,fx)
+  if(showSchoolMark)letters.push(roofSign(world,fx))
   for(const s of [-1,1]){
     solid(s*10.15,22.1,1.48,4.6,1.2)
     add('lamp','#ffc480',s*7.8,2.53,19.32,1.6,2.64,1,0,'glow')
@@ -272,14 +272,16 @@ export function buildCampus(world:T.Scene,fx:Effects) {
   }
   sign('立德善事思源奋进',0,1.82,208.87,8.5,1.28)
   solid(0,207,12,4,4,'gate')
-  // The lawn-facing side of the stone has its own engraved face, with
-  // readable artwork on both approaches and no reversed lettering.
-  const emblem=paint(1024,256,c=>schoolMark(c,0,0,1024,'#263e62'))
-  const reverse=new T.Mesh(new T.PlaneGeometry(5.98,1.495),
-    fx.prepare(new T.MeshStandardMaterial({map:emblem,roughness:.59,alphaTest:.35,alphaToCoverage:true})))
-  reverse.name='校训石 · 校徽与校名'
-  reverse.rotation.y=PI;reverse.position.set(0,1.757,205.355);reverse.receiveShadow=true
-  world.add(reverse)
+  if(showSchoolMark){
+    // The lawn-facing side of the stone has its own engraved face, with
+    // readable artwork on both approaches and no reversed lettering.
+    const emblem=paint(1024,256,c=>schoolMark(c,0,0,1024,'#263e62'))
+    const reverse=new T.Mesh(new T.PlaneGeometry(5.98,1.495),
+      fx.prepare(new T.MeshStandardMaterial({map:emblem,roughness:.59,alphaTest:.35,alphaToCoverage:true})))
+    reverse.name='校训石 · 校徽与校名'
+    reverse.rotation.y=PI;reverse.position.set(0,1.757,205.355);reverse.receiveShadow=true
+    world.add(reverse)
+  }
   const street=buildStreet(world,fx,solid)
   const covers=[...street.floors,...floors.filter(t=>t.map==='pitch'||t.map==='basket')]
   for(const {color,x,z,w,d,h,map} of visiblePaving(slabs,covers))add('floor',color,x,h,z,w,d,1,0,map)
@@ -300,5 +302,5 @@ export function buildCampus(world:T.Scene,fx:Effects) {
     return sites.find(s=>s.id===ob?.id)
   }
   const {clear,cameraClear,deckHeight}=campusCollision(solids,[...targets,...garden.targets],avenueTrees,world.children)
-  return {updateFlag,targets:[...targets,...street.targets,...garden.targets,...memorial,...letters,roof] as T.Mesh[],placeAt,clear,cameraClear,terrain,roof,avenueTrees,ground,lamps,solids,wall:surfaces.wall,brick:surfaces.brick}
+  return {updateFlag,targets:[...targets,...street.targets,...garden.targets,...memorial,...letters] as T.Mesh[],placeAt,clear,cameraClear,terrain,avenueTrees,ground,lamps,solids,wall:surfaces.wall,brick:surfaces.brick}
 }

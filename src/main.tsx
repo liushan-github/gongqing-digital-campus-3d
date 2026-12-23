@@ -1,5 +1,5 @@
 import {textureURL} from './resources'
-import {prepareSchoolMark} from './schoolMark'
+import {prepareSchoolMark,showSchoolMark} from './schoolMark'
 import {createRoot} from 'react-dom/client'
 import {App as VisualDashboardApp,registerBlock,useDashboardStore,type DashboardConfig,type ChartBlockConfig} from '@lius1314/visual-dashboard-scaffold'
 import '@lius1314/visual-dashboard-scaffold/style.css'
@@ -57,5 +57,5 @@ function Artboard(){
     })}
   </main>
 }
-await prepareSchoolMark(textureURL('school-mark'))
+if(showSchoolMark)await prepareSchoolMark(textureURL('school-mark'))
 createRoot(document.getElementById('root')!).render(<Provider>{design?<Artboard/>:<VisualDashboardApp editable={false} defaultEditMode={false} initialConfig={defaultDashboardConfig}/>}</Provider>)

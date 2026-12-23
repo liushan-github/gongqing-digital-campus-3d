@@ -1,3 +1,7 @@
+// Compile out the lockup and its derived lettering from hosted builds.
+declare const __CAMPUS_PAGES__:boolean
+export const showSchoolMark=typeof __CAMPUS_PAGES__==='undefined'||!__CAMPUS_PAGES__
+
 // Source design/ownership.json, school-mark
 // The official 800 x 200 transparent lockup includes the seal, original
 // calligraphy and the English name. Decode once before painting any atlases.

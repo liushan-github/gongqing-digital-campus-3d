@@ -1,4 +1,4 @@
-import {schoolMark} from './schoolMark'
+import {schoolMark,showSchoolMark} from './schoolMark'
 import * as T from 'three'
 import {textureURL} from './resources'
 import {interiorMaterials,windowTrees,mitredStock,turnedPart,tagBatch,windowGlass} from './interiorMaterials'
@@ -75,7 +75,7 @@ function lecture(c:Ctx,page:number){
   c.fillStyle=glow;c.fillRect(0,0,W,H)
   c.fillStyle=aqua;c.fillRect(88,66,12,44)
   label(c,'计算机图形学    /    光与材质',124,103,44,aqua,600)
-  schoolMark(c,1308,32,394,'#e3f1f9')
+  if(showSchoolMark)schoolMark(c,1308,32,394,'#e3f1f9')
   c.textAlign='left'
   label(c,['光的方向与明暗','粗糙度与高光','金属与非金属'][page],84,252,112,ivory,650)
   if(page===0){
@@ -799,11 +799,13 @@ export function createClassroom(outdoor?:T.Scene){
   rod([-2.69,.987,-5.833],[-2.69,1.011,-5.833],.1,0x28303d)
   rod([-2.69,1.011,-5.833],[-2.69,1.019,-5.833],.052,0x969e9f)
   block(-3.31,.903,-5.85,1.589,.04,.708,0x3b4a4d)
-  const nameplate=matte(paint(768,200,c=>{
-    c.fillStyle='#e5ddc7';c.fillRect(0,0,768,200);c.textAlign='center'
-    schoolMark(c,28,11,712,'#153755')
-  }))
-  panel(-3.31,.586,-5.504,.975,.254,nameplate)
+  if(showSchoolMark){
+    const nameplate=matte(paint(768,200,c=>{
+      c.fillStyle='#e5ddc7';c.fillRect(0,0,768,200);c.textAlign='center'
+      schoolMark(c,28,11,712,'#153755')
+    }))
+    panel(-3.31,.586,-5.504,.975,.254,nameplate)
+  }
   partName='话筒、键盘与显示器'
   block(-3.47,1,-5.73,.356,.024,.211,steel)
   rod([-3.47,1,-5.729],[-3.47,1.206,-5.765],.052,trim)

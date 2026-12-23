@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {showSchoolMark} from './schoolMark'
 import {facadeContours} from './facadeContours'
 import {contours} from './youthLettering'
 import type {Effects} from './materials'
@@ -86,6 +87,7 @@ export function facadeLetters(world:T.Scene,fx:Effects){
   sign('第一教学楼',101,5.37,129.491,1.42,1.92,0xc99649)
   sign('实验楼',105,5.37,15.4933,1.42,1.92,0xc99649)
   sign('图书馆',-4.8,12.35,-98.1597,2.03,3.54,0xf5c46b,true)
-  sign('行政大楼',0,9.08,18.9968,1.42,2.62,0xa87b47)
+  if(showSchoolMark)sign('行政大楼',0,9.08,18.9968,1.42,2.62,0xa87b47)
+  else sign('行政大楼',0,28.45,.59,3.28,4,0xc22624)
   return meshes
 }

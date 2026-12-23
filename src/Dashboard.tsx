@@ -1,3 +1,4 @@
+import {showSchoolMark} from './schoolMark'
 import {textureURL} from './resources'
 import {createContext,useContext,useEffect,useState} from 'react'
 import {DvHeaderFrame,DvChartFrame,DvThemeProvider} from '@aether-dv/ui'
@@ -124,7 +125,7 @@ export function Container({slot}:{slot:Slot}){
   }
   return <div className="dv-slot" data-slot={id} data-id={componentId} data-variant={variant}>
     {header?<DvHeaderFrame variant={variant as ComponentProps<typeof DvHeaderFrame>['variant']} config={bare?{...config,title:'',subtitle:''}:config}
-      leftSlot={bare?null:<div className="city"><span className="campus-seal"><img src={textureURL('school-mark')} alt="南昌大学共青学院校徽" width="800" height="200"/></span>江西 · 共青城 <i/> 南湖大道 465 号</div>}
+      leftSlot={bare?null:<div className="city">{showSchoolMark&&<span className="campus-seal"><img src={textureURL('school-mark')} alt="南昌大学共青学院校徽" width="800" height="200"/></span>}江西 · 共青城 <i/> 南湖大道 465 号</div>}
       rightSlot={bare?null:<Clock/>}/>:
     <DvChartFrame variant={variant as ComponentProps<typeof DvChartFrame>['variant']} style={{width:'100%',height:'100%'}} config={bare?{...config,title:'',subtitle:''}:id==='flow'&&layer==='energy'?{...config,title:'楼宇用电'}:config} headingHeight={52}
       headerExtra={!bare&&<div className="extra">{extra[id]}</div>}>{!bare&&content[id]}</DvChartFrame>}

@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react'
 import {BookOpen,BookMarked,Check,ChevronRight,ChevronLeft,Hand,GraduationCap,Armchair,Volume2,Square,X,Trees,CornerUpLeft,HandHeart,ArrowUpFromLine,DoorOpen, Landmark} from 'lucide-react'
 import {books,lesson,initialStudy,type Study,type Room} from './lessons'
-import light from '../model/lecture/lesson-1.wav?inline'
-import highlight from '../model/lecture/lesson-2.wav?inline'
-import materials from '../model/lecture/lesson-3.wav?inline'
+import light from '../model/lecture/lesson-1.wav?url'
+import highlight from '../model/lecture/lesson-2.wav?url'
+import materials from '../model/lecture/lesson-3.wav?url'
 import './tour.css'
 import './study-hud.css'
 
